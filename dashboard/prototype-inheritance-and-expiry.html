@@ -1,0 +1,803 @@
+<!doctype html>
+<!--
+  PROTOTYPE, throwaway. Not part of the dashboard. Not deployed.
+  Question 1: how should an OU show inheritance setting by setting (diff vs parent / all ancestors)?
+  Question 2: how should a schedule expire, or a one-off "for the next 3 hours" window work?
+  Five inheritance variants (I1–I5) and three expiry variants (E1–E3), switchable with ?variant= and the bar at the bottom (or ← →).
+  Everything is mock data in memory. Edits are live so you can watch diffs update; nothing is saved.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PROTOTYPE · Inheritance diffs and expiring schedules</title>
+<meta name="claude:search" content="A throwaway UI prototype of a URL filter admin dashboard. Flip between variants that show how an organizational unit's settings differ from its parents, like git diff, split diff, git blame and an ancestor matrix, and variants for schedules that expire or run once for a few hours. Mock data only.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+
+    :root {
+      --bg:#f8f9fa; --card:#fff; --text:#202124; --muted:#5f6368; --accent:#1a73e8; --accent-bg:#e8f0fe;
+      --border:#dadce0; --hover:#f1f3f4; --ok:#188038; --err:#d93025; --chip:#e6f4ea; --chip-text:#137333;
+      color-scheme: light dark;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg:#1f1f1f; --card:#2a2a2a; --text:#e8eaed; --muted:#9aa0a6; --accent:#8ab4f8; --accent-bg:#394457;
+        --border:#3c4043; --hover:#333537; --ok:#81c995; --err:#f28b82; --chip:#2b3a30; --chip-text:#81c995; }
+    }
+    * { box-sizing: border-box; }
+    html, body { height:100%; }
+    body { margin:0; font:14px/1.5 Roboto, "Segoe UI", system-ui, sans-serif; background:var(--bg); color:var(--text); display:flex; flex-direction:column; }
+    code { font-family:ui-monospace, monospace; font-size:12px; background:var(--hover); padding:1px 4px; border-radius:4px; }
+
+    /* App bar */
+    .appbar { height:56px; flex:0 0 auto; display:flex; align-items:center; gap:16px; padding:0 16px; background:var(--card); border-bottom:1px solid var(--border); position:relative; }
+    .brand { display:flex; align-items:center; gap:10px; font-size:18px; color:var(--text); white-space:nowrap; }
+    .brand svg { flex:0 0 auto; }
+    .appnav { display:flex; gap:4px; margin-left:16px; }
+    .appnav button { background:none; border:0; color:var(--muted); padding:8px 12px; border-radius:4px; font-weight:500; }
+    .appnav button:hover { background:var(--hover); }
+    .appnav button.active { color:var(--accent); background:var(--accent-bg); }
+    #who { margin-left:auto; color:var(--muted); font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    #progress { position:absolute; left:0; right:0; bottom:-1px; height:3px; overflow:hidden; }
+    #progress::after { content:''; position:absolute; top:0; bottom:0; width:30%; background:var(--accent); animation:slide 1.1s infinite linear; }
+    @keyframes slide { from { left:-30%; } to { left:100%; } }
+
+    /* Layout */
+    .layout { flex:1 1 auto; display:flex; min-height:0; }
+    aside { width:300px; flex:0 0 300px; background:var(--card); border-right:1px solid var(--border); display:flex; flex-direction:column; min-height:0; }
+    .tabs { display:flex; border-bottom:1px solid var(--border); }
+    .tabs button { flex:1; background:none; border:0; border-bottom:3px solid transparent; color:var(--muted); padding:12px 8px 9px; font-weight:500; border-radius:0; }
+    .tabs button.active { color:var(--accent); border-bottom-color:var(--accent); }
+    .search { padding:8px 12px; border-bottom:1px solid var(--border); }
+    .tree { flex:1 1 auto; overflow:auto; padding:6px 0; }
+    .node { display:flex; align-items:center; gap:2px; padding:6px 12px 6px 0; cursor:pointer; color:var(--text); border-radius:0 16px 16px 0; margin-right:8px; white-space:nowrap; }
+    .node:hover { background:var(--hover); }
+    .node.selected { background:var(--accent-bg); color:var(--accent); font-weight:500; }
+    .node .twisty { width:24px; flex:0 0 24px; text-align:center; color:var(--muted); font-size:10px; user-select:none; }
+    .node .label { overflow:hidden; text-overflow:ellipsis; }
+    .node .sub { color:var(--muted); font-size:12px; margin-left:6px; overflow:hidden; text-overflow:ellipsis; }
+    .empty { color:var(--muted); padding:12px 16px; }
+    .asidefoot { padding:10px 16px; border-top:1px solid var(--border); color:var(--muted); font-size:12px; }
+
+    main { flex:1 1 auto; overflow:auto; padding:24px; padding-bottom:96px; }
+    .content { max-width:1000px; margin:0 auto; }
+    .pagehead { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:16px; }
+    .pagehead h1 { font-size:22px; font-weight:400; margin:0; overflow-wrap:anywhere; }
+    .crumb { color:var(--muted); font-size:13px; }
+    .chip { display:inline-block; padding:2px 10px; border-radius:12px; font-size:12px; font-weight:500; background:var(--hover); color:var(--muted); }
+    .chip.local { background:var(--chip); color:var(--chip-text); }
+    .chip.warn { background:#fce8e6; color:#c5221f; }
+    @media (prefers-color-scheme: dark) { .chip.warn { background:#3c2a29; color:var(--err); } }
+
+    /* Cards of setting rows, like the Admin console */
+    .card { background:var(--card); border:1px solid var(--border); border-radius:8px; margin-bottom:16px; }
+    .card > h2 { font-size:16px; font-weight:500; margin:0; padding:16px 24px; border-bottom:1px solid var(--border); display:flex; align-items:center; gap:12px; }
+    .card > h2 .spacer { flex:1; }
+    .setting { display:grid; grid-template-columns:minmax(180px, 280px) 1fr; gap:8px 32px; padding:18px 24px; border-bottom:1px solid var(--border); }
+    .setting:last-child { border-bottom:0; }
+    .setting > .name { font-weight:500; }
+    .setting > .name .hint { display:block; margin-top:4px; }
+    .hint { color:var(--muted); font-weight:400; font-size:13px; }
+    label { display:block; }
+    input[type=text], select, textarea { width:100%; font:inherit; padding:7px 10px; border:1px solid var(--border); border-radius:4px; background:var(--card); color:var(--text); }
+    input[type=text]:focus, select:focus, textarea:focus { outline:2px solid var(--accent); outline-offset:-1px; border-color:transparent; }
+    textarea { min-height:110px; font-family:ui-monospace, monospace; font-size:13px; resize:vertical; }
+    .opt { display:flex; gap:8px; align-items:flex-start; margin:4px 0; }
+    .opt input { margin:3px 0 0; flex:0 0 auto; }
+    .pair { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+    .pair label { font-weight:500; margin-bottom:4px; }
+    button { font:inherit; font-weight:500; padding:8px 16px; border-radius:4px; border:1px solid transparent; background:var(--accent); color:var(--card); cursor:pointer; }
+    button.text { background:none; color:var(--accent); padding:8px 10px; }
+    button.text:hover { background:var(--accent-bg); }
+    button.outline { background:none; color:var(--accent); border-color:var(--border); }
+    button.outline:hover { background:var(--accent-bg); }
+    button.danger { background:none; color:var(--err); }
+    button:disabled { opacity:.5; cursor:default; }
+    .buttons { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; align-items:center; }
+    .inputrow { display:flex; gap:8px; }
+    .inputrow input { flex:1; }
+
+    .schedule { border:1px solid var(--border); border-radius:8px; padding:16px; margin:0 24px 16px; }
+    .schedule:first-child { margin-top:16px; }
+    .schedgrid { display:grid; grid-template-columns:2fr 1fr 1fr 1.4fr; gap:12px; }
+    .schedgrid label, .schedule .lbl { font-weight:500; margin-bottom:4px; display:block; }
+    .days { display:flex; gap:6px; flex-wrap:wrap; margin:6px 0 12px; }
+    .days label { display:flex; align-items:center; gap:4px; border:1px solid var(--border); border-radius:16px; padding:3px 12px 3px 8px; cursor:pointer; }
+    .days label:has(input:checked) { background:var(--accent-bg); border-color:var(--accent); color:var(--accent); }
+    input.invalid { border-color:var(--err); }
+    input.invalid:focus { outline-color:var(--err); }
+    .fielderr { display:block; color:var(--err); font-size:12px; margin-top:4px; }
+    .cardfoot { padding:8px 16px 16px; }
+
+    /* Save bar and snackbar */
+    #savebar { position:fixed; left:300px; right:0; bottom:0; background:var(--card); border-top:1px solid var(--border); box-shadow:0 -2px 6px rgba(0,0,0,.08); padding:12px 24px; display:flex; align-items:center; gap:12px; z-index:2; }
+    #savebar .msg { flex:1; color:var(--muted); }
+    #status { position:fixed; left:50%; transform:translateX(-50%); bottom:80px; max-width:min(640px, calc(100% - 32px)); background:#323232; color:#fff; padding:12px 16px; border-radius:4px; box-shadow:0 3px 8px rgba(0,0,0,.3); z-index:3; display:flex; gap:16px; align-items:flex-start; }
+    #status:empty { display:none; }
+    #status.err { background:#5f2120; }
+    #status.ok { background:#1e3a29; }
+    #status .x { background:none; color:#8ab4f8; padding:0 4px; margin-left:auto; flex:0 0 auto; }
+
+    pre { white-space:pre-wrap; word-break:break-all; font-size:12px; background:var(--hover); padding:12px; border-radius:4px; margin:0 24px 16px; }
+    .checks { list-style:none; padding:0; margin:0; }
+    .checks li { padding:10px 24px; border-bottom:1px solid var(--border); }
+    .checks li:last-child { border-bottom:0; }
+    .checks .ok::before { content:'\2714  '; color:var(--ok); }
+    .checks .bad::before { content:'\2716  '; color:var(--err); }
+    .checks .info::before { content:'\2022  '; color:var(--muted); }
+    .pad { padding:16px 24px; }
+    .pad p, .pad ol, .pad ul { margin:0 0 10px; }
+    .pad > :last-child { margin-bottom:0; }
+    .pad li { margin-bottom:4px; }
+    .tablewrap { overflow-x:auto; padding:0 24px 16px; }
+    table.grid { border-collapse:collapse; width:100%; font-size:14px; }
+    table.grid th, table.grid td { text-align:left; padding:8px 12px; border-bottom:1px solid var(--border); }
+    table.grid th { color:var(--muted); font-weight:500; }
+    .callout { border-left:4px solid var(--err); }
+    code { font-family:ui-monospace, monospace; font-size:13px; background:var(--hover); padding:1px 4px; border-radius:3px; }
+    [hidden] { display:none !important; }
+    details.qa { margin-bottom:12px; }
+    details.qa > summary { background:var(--card); border:1px solid var(--border); border-radius:8px; padding:14px 20px; font-weight:500; cursor:pointer; list-style-position:inside; }
+    details.qa > summary:hover { background:var(--hover); }
+    details.qa[open] > summary { margin-bottom:12px; }
+    details.qa > .card, details.qa > .qabody { margin-left:16px; }
+
+    @media (max-width: 760px) {
+      body { display:block; height:auto; }
+      .layout { display:block; }
+      aside { width:auto; border-right:0; border-bottom:1px solid var(--border); }
+      .tree { max-height:260px; }
+      main { padding:16px; padding-bottom:96px; }
+      .setting, .pair, .schedgrid { grid-template-columns:1fr; }
+      .setting { padding:16px; }
+      #savebar { left:0; padding:12px 16px; }
+      .appnav { margin-left:0; }
+      .brand span { display:none; }
+      .schedule { margin:16px; }
+    }
+  
+/* ---- prototype-only additions ---- */
+:root { --add:#e6ffec; --add-strong:#abf2bc; --add-text:#116329; --del:#ffebe9; --del-strong:#ffcecb; --del-text:#82071e; --ctx:#f6f8fa;
+  --lvl0:#8250df; --lvl1:#0969da; --lvl2:#bf8700; --lvl3:#1a7f37; }
+@media (prefers-color-scheme: dark) { :root { --add:#12261e; --add-strong:#1f4a2c; --add-text:#7ee787; --del:#25171c; --del-strong:#5a1e22; --del-text:#ffa198; --ctx:#232629;
+  --lvl0:#d2a8ff; --lvl1:#79c0ff; --lvl2:#e3b341; --lvl3:#56d364; } }
+.protobanner { background:#fff4ce; color:#5c4400; padding:8px 24px; font-size:13px; border-bottom:1px solid #e6d28a; }
+@media (prefers-color-scheme: dark) { .protobanner { background:#3a3000; color:#f0d77a; border-color:#5c4b00; } }
+.question { margin:0 0 16px; color:var(--muted); font-size:13px; }
+.question b { color:var(--text); }
+.toolbar { display:flex; gap:12px; align-items:center; flex-wrap:wrap; padding:12px 24px; border-bottom:1px solid var(--border); background:var(--card); border-radius:8px 8px 0 0; }
+.toolbar select { width:auto; }
+.stat { font-family:ui-monospace,monospace; font-size:12px; }
+.stat .a { color:var(--add-text); } .stat .d { color:var(--del-text); }
+.diff { font-family:ui-monospace,monospace; font-size:13px; border:1px solid var(--border); border-radius:6px; overflow:hidden; }
+.diff .hunk { background:var(--accent-bg); color:var(--muted); padding:2px 10px; font-size:12px; }
+.diff .ln { display:flex; align-items:center; min-height:24px; }
+.diff .ln .g { width:24px; flex:0 0 24px; text-align:center; user-select:none; color:var(--muted); }
+.diff .ln .t { flex:1; padding:2px 6px; overflow-wrap:anywhere; }
+.diff .ln .x { visibility:hidden; background:none; color:var(--muted); padding:0 8px; font-weight:400; }
+.diff .ln:hover .x { visibility:visible; }
+.diff .ln.add { background:var(--add); } .diff .ln.add .g { color:var(--add-text); background:var(--add-strong); }
+.diff .ln.del { background:var(--del); } .diff .ln.del .g { color:var(--del-text); background:var(--del-strong); }
+.diff .ln.del .t { text-decoration:line-through; text-decoration-color:var(--del-text); }
+.diff .ln.ctx .t { color:var(--muted); }
+.diff .fold { padding:3px 10px; background:var(--ctx); color:var(--accent); cursor:pointer; font-size:12px; }
+.diff .addrow { display:flex; gap:6px; padding:6px; border-top:1px solid var(--border); background:var(--ctx); }
+.diff .addrow input { font-family:ui-monospace,monospace; font-size:12px; padding:4px 8px; }
+.diff .addrow button { padding:4px 10px; }
+.same { color:var(--muted); font-size:12px; }
+.tag { display:inline-flex; align-items:center; gap:5px; font-size:11px; font-family:ui-monospace,monospace; padding:1px 8px; border-radius:10px; border:1px solid var(--border); white-space:nowrap; color:var(--muted); }
+.tag i { width:8px; height:8px; border-radius:50%; display:inline-block; }
+.split { display:grid; grid-template-columns:1fr 1fr; font-family:ui-monospace,monospace; font-size:13px; border:1px solid var(--border); border-radius:6px; overflow:hidden; }
+.split > div { padding:3px 10px; min-height:24px; border-bottom:1px solid var(--border); overflow-wrap:anywhere; }
+.split > div:nth-child(odd) { border-right:1px solid var(--border); }
+.split .h { background:var(--ctx); color:var(--muted); font-family:Roboto,system-ui,sans-serif; font-size:12px; font-weight:500; }
+.split .del { background:var(--del); } .split .add { background:var(--add); } .split .empty-cell { background:repeating-linear-gradient(45deg,var(--ctx),var(--ctx) 4px,transparent 4px,transparent 8px); }
+.split .ctx { color:var(--muted); }
+.blame { font-family:ui-monospace,monospace; font-size:13px; border:1px solid var(--border); border-radius:6px; overflow:hidden; }
+.blame .ln { display:grid; grid-template-columns:4px 1fr auto; align-items:center; min-height:26px; border-bottom:1px solid var(--border); }
+.blame .ln:last-child { border-bottom:0; }
+.blame .ln .bar { align-self:stretch; }
+.blame .ln .t { padding:2px 10px; }
+.blame .ln .who { padding:0 10px; }
+.blame .ln.gone .t { color:var(--muted); text-decoration:line-through; }
+.legend { display:flex; gap:10px; flex-wrap:wrap; }
+.matrix { border-collapse:collapse; width:100%; font-size:13px; }
+.matrix th, .matrix td { border:1px solid var(--border); padding:4px 10px; text-align:center; }
+.matrix th { font-weight:500; color:var(--muted); background:var(--ctx); }
+.matrix td:first-child, .matrix th:first-child { text-align:left; font-family:ui-monospace,monospace; }
+.matrix td.on { color:var(--text); } .matrix td.off { color:var(--muted); }
+.matrix td.addc { background:var(--add); color:var(--add-text); font-weight:600; }
+.matrix td.delc { background:var(--del); color:var(--del-text); font-weight:600; }
+.matrix tr.sec td { background:var(--hover); font-family:Roboto,system-ui,sans-serif; font-weight:500; text-align:left; }
+.overlay-row { display:flex; align-items:center; gap:10px; padding:5px 10px; border-bottom:1px solid var(--border); font-family:ui-monospace,monospace; font-size:13px; }
+.overlay-row:last-child { border-bottom:0; }
+.overlay-row .t { flex:1; }
+.overlay-row.dropped .t { text-decoration:line-through; color:var(--muted); }
+.overlay { border:1px solid var(--border); border-radius:6px; overflow:hidden; }
+.overlay .grp { background:var(--ctx); padding:3px 10px; font-size:12px; color:var(--muted); border-bottom:1px solid var(--border); }
+.seg { display:inline-flex; border:1px solid var(--border); border-radius:16px; overflow:hidden; }
+.seg button { background:none; color:var(--muted); border-radius:0; padding:3px 12px; font-size:12px; }
+.seg button.on { background:var(--accent-bg); color:var(--accent); }
+.warnbox { border-left:4px solid #bf8700; background:var(--card); padding:10px 16px; margin:0 0 16px; border-radius:4px; font-size:13px; }
+.scalar-diff { display:flex; flex-direction:column; gap:2px; font-family:ui-monospace,monospace; font-size:13px; }
+.scalar-diff .o { background:var(--del); color:var(--del-text); padding:1px 8px; border-radius:3px; text-decoration:line-through; }
+.scalar-diff .n { background:var(--add); color:var(--add-text); padding:1px 8px; border-radius:3px; }
+/* expiry */
+.expiry { border-top:1px dashed var(--border); margin-top:12px; padding-top:12px; }
+.chips { display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; }
+.chips button { background:var(--hover); color:var(--text); padding:3px 10px; font-size:12px; border-radius:12px; font-weight:400; }
+.chips button:hover { background:var(--accent-bg); color:var(--accent); }
+.status { display:inline-flex; gap:6px; align-items:center; font-size:12px; padding:2px 10px; border-radius:12px; background:var(--hover); color:var(--muted); }
+.status.live { background:var(--chip); color:var(--chip-text); }
+.status.soon { background:#fff4ce; color:#7a5c00; }
+.status.dead { background:var(--del); color:var(--del-text); }
+.schedule.expired { opacity:.55; }
+.tmp { display:grid; grid-template-columns:1fr auto; gap:6px 16px; padding:12px 24px; border-bottom:1px solid var(--border); align-items:center; }
+.tmp .bar { grid-column:1 / -1; height:4px; background:var(--hover); border-radius:2px; overflow:hidden; }
+.tmp .bar i { display:block; height:100%; background:var(--accent); }
+.sentence { display:flex; gap:8px; align-items:center; flex-wrap:wrap; padding:16px 24px; border-bottom:1px solid var(--border); }
+.sentence select, .sentence input { width:auto; }
+.sentence input { width:180px; }
+.timeline { overflow-x:auto; padding:0 24px 16px; }
+.tl { display:grid; font-size:11px; min-width:900px; }
+.tl .day { text-align:center; color:var(--muted); padding:4px 0; border-left:1px solid var(--border); }
+.tl .day.today { color:var(--accent); font-weight:600; }
+.tl .day.wk { background:var(--ctx); }
+.tl .name { padding:6px 8px 6px 0; font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; cursor:pointer; }
+.tl .name.sel { color:var(--accent); font-weight:500; }
+.tl .cell { border-left:1px solid var(--border); border-top:1px solid var(--border); position:relative; cursor:pointer; min-height:30px; }
+.tl .cell:hover { background:var(--hover); }
+.tl .cell.wk { background:var(--ctx); }
+.tl .cell .on { position:absolute; left:3px; right:3px; top:9px; height:12px; border-radius:3px; background:var(--accent); opacity:.8; }
+.tl .cell .on.part { left:auto; width:40%; right:30%; }
+.tl .cell .cut { position:absolute; right:-7px; top:4px; font-size:14px; z-index:1; }
+.tl .cell .past { position:absolute; inset:0; background:repeating-linear-gradient(135deg,transparent,transparent 3px,rgba(128,128,128,.12) 3px,rgba(128,128,128,.12) 6px); pointer-events:none; }
+.tl .nowline { position:absolute; top:0; bottom:0; width:2px; background:var(--err); z-index:2; }
+.sidepanel { padding:16px 24px; border-top:1px solid var(--border); }
+/* switcher */
+#switcher { position:fixed; left:50%; bottom:16px; transform:translateX(-50%); z-index:10; display:flex; align-items:center; gap:4px; background:#111; color:#fff; border-radius:24px; padding:5px; box-shadow:0 6px 24px rgba(0,0,0,.35); font-size:13px; }
+#switcher button { background:none; color:#fff; padding:6px 12px; border-radius:18px; }
+#switcher button:hover { background:#333; }
+#switcher .lbl { min-width:300px; text-align:center; font-weight:500; }
+#switcher .grp { display:flex; gap:2px; border-left:1px solid #444; padding-left:6px; margin-left:4px; }
+#switcher .grp button.on { background:#fff; color:#111; }
+main { padding-bottom:120px; }
+.ro textarea, .ro input { pointer-events:none; }
+</style>
+</head>
+<body>
+<div class="protobanner"><b>PROTOTYPE</b> · mock data, nothing is saved. Flip variants with the black bar at the bottom or the ← → keys.</div>
+<header class="appbar">
+  <div class="brand">
+    <svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><path fill="#1a73e8" d="M12 2 4 5v6c0 5 3.4 9.7 8 11 4.6-1.3 8-6 8-11V5l-8-3z"/><path fill="#fff" d="m10.6 15.6-3.2-3.2 1.4-1.4 1.8 1.8 4.6-4.6 1.4 1.4z"/></svg>
+    <span>URL Filter Admin</span>
+  </div>
+  <nav class="appnav"><button type="button" class="active">Settings</button><button type="button">Check a user</button><button type="button">Setup</button><button type="button">Q&amp;A</button></nav>
+  <span id="who">admin@example.org</span>
+</header>
+<div class="layout">
+  <aside>
+    <div class="tabs"><button type="button" class="active">Organizational units</button><button type="button">Groups</button></div>
+    <div class="search"><input type="text" placeholder="Search organizational units" aria-label="Search"></div>
+    <div class="tree" id="tree"></div>
+    <div class="asidefoot">Sub-OUs inherit from their parent. Group settings override OU settings.</div>
+  </aside>
+  <main><div class="content" id="view"></div></main>
+</div>
+<div id="switcher"></div>
+
+<script>
+// ---------------------------------------------------------------- mock data
+const NOW = Date.now();
+const H = 3600e3, D = 24 * H;
+const OUS = [
+  { path: '/', name: 'Acme Schools', settings: {
+    mode: 'blocklist', allow: [], block: ['games.com', 'roblox.com', 'tiktok.com', 'twitch.tv'], approvedSources: ['classroom.google.com'],
+    approvedSourceScope: 'site', protectEssentials: true, blockEmbeds: false, timezone: 'America/Denver', blockMessage: 'This site is blocked.', schedules: [] } },
+  { path: '/Students', name: 'Students', settings: {
+    mode: 'allowlist', allow: ['classroom.google.com', 'docs.google.com', 'khanacademy.org', 'wikipedia.org', 'youtube.com/edu'], block: ['games.com', 'tiktok.com', 'twitch.tv'],
+    approvedSources: ['classroom.google.com', 'docs.google.com'], approvedSourceScope: 'site', protectEssentials: true, blockEmbeds: true, timezone: 'America/Denver',
+    blockMessage: 'This site is blocked. Ask your teacher.',
+    schedules: [{ name: 'School hours', days: ['mon','tue','wed','thu','fri'], start: '08:00', end: '15:00', mode: 'allowlist', allow: [], block: [] }] } },
+  { path: '/Students/Grade 5', name: 'Grade 5', settings: {
+    mode: 'allowlist', allow: ['classroom.google.com', 'docs.google.com', 'khanacademy.org', 'prodigygame.com', 'typing.com', 'wikipedia.org'], block: ['tiktok.com', 'twitch.tv'],
+    approvedSources: ['classroom.google.com', 'docs.google.com', 'seesaw.me'], approvedSourceScope: 'link', protectEssentials: true, blockEmbeds: true, timezone: 'America/Denver',
+    blockMessage: 'Grade 5: ask Ms. Lee if you need this site.',
+    schedules: [
+      { name: 'School hours', days: ['mon','tue','wed','thu','fri'], start: '08:00', end: '15:00', mode: 'allowlist', allow: [], block: [] },
+      { name: 'Lunch', days: ['mon','tue','wed','thu','fri'], start: '11:45', end: '12:30', mode: '', allow: ['youtube.com'], block: [] }] } },
+  { path: '/Students/Grade 5/Room 12', name: 'Room 12', settings: null },
+  { path: '/Students/Grade 6', name: 'Grade 6', settings: null },
+  { path: '/Staff', name: 'Staff', settings: {
+    mode: 'blocklist', allow: [], block: ['tiktok.com'], approvedSources: ['classroom.google.com'],
+    approvedSourceScope: 'site', protectEssentials: true, blockEmbeds: false, timezone: 'America/Denver', blockMessage: 'This site is blocked.', schedules: [] } },
+];
+const LISTS = [['allow', 'Allowed sites'], ['block', 'Blocked sites'], ['approvedSources', 'Approved sources']];
+const SCALARS = [['mode', 'Mode'], ['approvedSourceScope', 'Approved source scope'], ['protectEssentials', 'Never block Google sign-in'],
+  ['blockEmbeds', 'Filter embedded frames'], ['timezone', 'Time zone'], ['blockMessage', 'Blocked-page message']];
+const SHOW = { mode: v => v === 'allowlist' ? 'Allowlist' : 'Blocklist', approvedSourceScope: v => v === 'link' ? 'Only the linked page' : 'Whole linked site', protectEssentials: v => v ? 'On' : 'Off', blockEmbeds: v => v ? 'On' : 'Off' };
+const show = (k, v) => (SHOW[k] ? SHOW[k](v) : (v === '' || v == null ? '(blank)' : String(v)));
+const LVL_COLORS = ['var(--lvl0)', 'var(--lvl1)', 'var(--lvl2)', 'var(--lvl3)'];
+
+const state = { sel: '/Students/Grade 5', compare: 'parent', hideSame: true, showRemoved: true, foldOpen: {} };
+// Per-URL overlay model for I4 (derived once from Grade 5 vs Students)
+const overlay = {};
+
+// ---------------------------------------------------------------- helpers
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const ou = p => OUS.find(o => o.path === p);
+const parentPath = p => p === '/' ? null : (p.lastIndexOf('/') === 0 ? '/' : p.slice(0, p.lastIndexOf('/')));
+function ancestors(p) { const out = []; let q = p; while (q) { out.unshift(q); q = parentPath(q); } return out; } // root..self
+function effectiveFrom(p) { let q = p; while (q) { if (ou(q).settings) return q; q = parentPath(q); } return null; }
+const eff = p => ou(effectiveFrom(p)).settings;
+const short = p => p === '/' ? '/ (Acme Schools)' : p;
+function comparePath() {
+  if (state.compare === 'parent') { const pp = parentPath(state.sel); return pp; }
+  return state.compare;
+}
+function ensureLocal() { const o = ou(state.sel); if (!o.settings) o.settings = structuredClone(eff(state.sel)); return o.settings; }
+function listDiff(base, cur) {
+  const all = [...new Set([...base, ...cur])].sort();
+  return all.map(u => ({ u, op: cur.includes(u) && base.includes(u) ? ' ' : cur.includes(u) ? '+' : '-' }));
+}
+function stats(base, cur) {
+  let a = 0, d = 0, s = 0;
+  for (const [k] of LISTS) for (const r of listDiff(base[k], cur[k])) r.op === '+' ? a++ : r.op === '-' ? d++ : 0;
+  for (const [k] of SCALARS) if (base[k] !== cur[k]) s++;
+  return { a, d, s };
+}
+function statHtml(st) { return `<span class="stat"><span class="a">+${st.a}</span> <span class="d">−${st.d}</span> sites · ${st.s} setting${st.s === 1 ? '' : 's'} changed</span>`; }
+function compareSelect() {
+  const anc = ancestors(state.sel).slice(0, -1);
+  const opts = [['parent', `Immediate parent (${short(parentPath(state.sel) || '—')})`]].concat(anc.slice().reverse().slice(1).map(p => [p, short(p)]));
+  return `<label style="display:flex;gap:8px;align-items:center;font-weight:500">Compare with <select id="cmp">${opts.map(([v, l]) => `<option value="${esc(v)}" ${state.compare === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
+}
+function head(extra = '') {
+  const o = ou(state.sel);
+  const chip = o.settings ? '<span class="chip local">Locally applied</span>' : `<span class="chip">Inherited from ${esc(short(effectiveFrom(state.sel)))}</span>`;
+  return `<div class="pagehead"><div><div class="crumb">Settings · ${esc(ancestors(state.sel).map(p => ou(p).name).join(' › '))}</div><h1>${esc(o.name)}</h1></div>${chip}${extra}</div>`;
+}
+function wire(root) {
+  const c = root.querySelector('#cmp'); if (c) c.onchange = () => { state.compare = c.value; render(); };
+}
+function addInput(key, label) {
+  return `<div class="addrow"><input type="text" placeholder="Add to ${esc(label.toLowerCase())}…" data-add="${key}"><button type="button" class="outline" data-addbtn="${key}">Add</button></div>`;
+}
+function wireEdits(root) {
+  root.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { const s = ensureLocal(); const [k, u] = b.dataset.rm.split('|'); s[k] = s[k].filter(x => x !== u); render(); });
+  root.querySelectorAll('[data-readd]').forEach(b => b.onclick = () => { const s = ensureLocal(); const [k, u] = b.dataset.readd.split('|'); s[k] = [...s[k], u]; render(); });
+  root.querySelectorAll('[data-addbtn]').forEach(b => {
+    const k = b.dataset.addbtn, inp = root.querySelector(`[data-add="${k}"]`);
+    const go = () => { const v = inp.value.trim().toLowerCase(); if (!v) return; const s = ensureLocal(); if (!s[k].includes(v)) s[k] = [...s[k], v]; render(); setTimeout(() => { const n = document.querySelector(`[data-add="${k}"]`); n && n.focus(); }); };
+    b.onclick = go; inp.onkeydown = e => { if (e.key === 'Enter') go(); };
+  });
+  root.querySelectorAll('[data-scalar]').forEach(sel => sel.onchange = () => { const s = ensureLocal(); const k = sel.dataset.scalar; s[k] = sel.type === 'checkbox' ? sel.checked : sel.value; render(); });
+}
+function scalarEditor(k, v) {
+  if (k === 'mode') return `<select data-scalar="mode" style="width:auto"><option value="blocklist" ${v === 'blocklist' ? 'selected' : ''}>Blocklist</option><option value="allowlist" ${v === 'allowlist' ? 'selected' : ''}>Allowlist</option></select>`;
+  if (k === 'approvedSourceScope') return `<select data-scalar="approvedSourceScope" style="width:auto"><option value="site" ${v === 'site' ? 'selected' : ''}>Whole linked site</option><option value="link" ${v === 'link' ? 'selected' : ''}>Only the linked page</option></select>`;
+  if (typeof v === 'boolean') return `<label class="opt"><input type="checkbox" data-scalar="${k}" ${v ? 'checked' : ''}><span>${v ? 'On' : 'Off'}</span></label>`;
+  return `<input type="text" data-scalar="${k}" value="${esc(v)}">`;
+}
+
+// ================================================================ I1: unified diff (git diff)
+function I1() {
+  const cp = comparePath();
+  if (!cp) return head() + `<div class="card pad">The root OU has no parent to compare with. Pick a sub-OU on the left.</div>`;
+  const base = eff(cp), cur = eff(state.sel);
+  let html = head() + `<p class="question"><b>Unified diff, like <code>git diff</code>.</b> Every setting shows only what's different from the OU you compare with. Green lines are added here, red lines are removed here. Hover a line for ×; type below a list to add. Unchanged lines fold away.</p>`;
+  html += `<section class="card"><div class="toolbar">${compareSelect()}<span class="spacer" style="flex:1"></span>${statHtml(stats(base, cur))}
+    <label class="opt" style="margin:0"><input type="checkbox" id="hideSame" ${state.hideSame ? 'checked' : ''}><span>Fold unchanged</span></label></div>`;
+  for (const [k, label] of SCALARS) {
+    const changed = base[k] !== cur[k];
+    if (!changed && state.hideSame) continue;
+    html += `<div class="setting"><div class="name">${label}</div><div>${changed ? `<div class="scalar-diff"><span class="o">− ${esc(show(k, base[k]))}</span><span class="n">+ ${esc(show(k, cur[k]))}</span></div><div style="margin-top:6px">${scalarEditor(k, cur[k])}</div>` : `${scalarEditor(k, cur[k])} <span class="same">same as ${esc(short(cp))}</span>`}</div></div>`;
+  }
+  const hiddenScalars = SCALARS.filter(([k]) => base[k] === cur[k]).length;
+  if (state.hideSame && hiddenScalars) html += `<div class="setting"><div class="name same">${hiddenScalars} more settings</div><div class="same">Same as ${esc(short(cp))}: ${SCALARS.filter(([k]) => base[k] === cur[k]).map(([, l]) => l).join(', ')}</div></div>`;
+  for (const [k, label] of LISTS) {
+    const rows = listDiff(base[k], cur[k]);
+    const a = rows.filter(r => r.op === '+').length, d = rows.filter(r => r.op === '-').length;
+    html += `<div class="setting"><div class="name">${label}<span class="hint stat"><span class="a">+${a}</span> <span class="d">−${d}</span> vs ${esc(short(cp))}</span></div><div><div class="diff"><div class="hunk">@@ ${esc(label)} · ${base[k].length} → ${cur[k].length} @@</div>`;
+    let run = [];
+    const flush = () => {
+      if (!run.length) return;
+      const id = k + run[0].u;
+      if (state.hideSame && run.length > 1 && !state.foldOpen[id]) html += `<div class="fold" data-fold="${esc(id)}">⋯ ${run.length} unchanged lines, click to expand</div>`;
+      else for (const r of run) html += `<div class="ln ctx"><span class="g"> </span><span class="t">${esc(r.u)}</span><button class="x" data-rm="${k}|${esc(r.u)}" title="Remove here">×</button></div>`;
+      run = [];
+    };
+    for (const r of rows) {
+      if (r.op === ' ') { run.push(r); continue; }
+      flush();
+      html += r.op === '+' ? `<div class="ln add"><span class="g">+</span><span class="t">${esc(r.u)}</span><button class="x" data-rm="${k}|${esc(r.u)}" title="Undo add">×</button></div>`
+        : `<div class="ln del"><span class="g">−</span><span class="t">${esc(r.u)}</span><button class="x" data-readd="${k}|${esc(r.u)}" title="Restore">↺</button></div>`;
+    }
+    flush();
+    html += addInput(k, label) + `</div></div></div>`;
+  }
+  html += `</section>` + schedulesDiffCard(base.schedules, cur.schedules, cp);
+  return html;
+}
+function schedulesDiffCard(b, c, cp) {
+  const names = [...new Set([...b.map(s => s.name), ...c.map(s => s.name)])];
+  const desc = s => `${s.days.map(d => d[0].toUpperCase() + d.slice(1, 3)).join(' ')} ${s.start}–${s.end}${s.mode ? ' · ' + s.mode : ''}${s.allow.length ? ' · +' + s.allow.join(', ') : ''}`;
+  let rows = '';
+  for (const n of names) {
+    const x = b.find(s => s.name === n), y = c.find(s => s.name === n);
+    if (x && y && JSON.stringify(x) === JSON.stringify(y)) rows += `<div class="ln ctx"><span class="g"> </span><span class="t">${esc(n)}: ${esc(desc(y))}</span></div>`;
+    else { if (x) rows += `<div class="ln del"><span class="g">−</span><span class="t">${esc(n)}: ${esc(desc(x))}</span></div>`; if (y) rows += `<div class="ln add"><span class="g">+</span><span class="t">${esc(n)}: ${esc(desc(y))}</span></div>`; }
+  }
+  return `<section class="card"><h2>Schedules <span class="hint">vs ${esc(short(cp))}</span></h2><div class="pad"><div class="diff">${rows || '<div class="ln ctx"><span class="t">No schedules</span></div>'}</div></div></section>`;
+}
+
+// ================================================================ I2: split diff (side by side)
+function I2() {
+  const cp = comparePath();
+  if (!cp) return head() + `<div class="card pad">The root OU has no parent to compare with.</div>`;
+  const base = eff(cp), cur = eff(state.sel);
+  let html = head() + `<p class="question"><b>Split diff, like GitHub's side-by-side view.</b> The compared OU on the left, this OU on the right, lined up row by row. Read-only review; you'd edit in the normal form and come here to check.</p>`;
+  html += `<section class="card"><div class="toolbar">${compareSelect()}<span style="flex:1"></span>${statHtml(stats(base, cur))}</div><div class="pad">`;
+  html += `<div class="split"><div class="h">${esc(short(cp))}</div><div class="h">${esc(state.sel)} (this OU)</div>`;
+  for (const [k, label] of SCALARS) {
+    const ch = base[k] !== cur[k];
+    html += `<div class="h" style="grid-column:1/-1;border-right:0">${label}</div>`;
+    html += `<div class="${ch ? 'del' : 'ctx'}">${esc(show(k, base[k]))}</div><div class="${ch ? 'add' : 'ctx'}">${esc(show(k, cur[k]))}</div>`;
+  }
+  for (const [k, label] of LISTS) {
+    html += `<div class="h" style="grid-column:1/-1;border-right:0">${label}</div>`;
+    for (const r of listDiff(base[k], cur[k])) {
+      if (r.op === ' ') html += `<div class="ctx">${esc(r.u)}</div><div class="ctx">${esc(r.u)}</div>`;
+      else if (r.op === '-') html += `<div class="del">− ${esc(r.u)}</div><div class="empty-cell"></div>`;
+      else html += `<div class="empty-cell"></div><div class="add">+ ${esc(r.u)}</div>`;
+    }
+  }
+  html += `</div></div></section>`;
+  return html;
+}
+
+// ================================================================ I3: blame (all ancestors)
+function blameList(key) {
+  // For each URL ever present along the chain, figure out where it was last added and (if gone) where it was removed.
+  const chain = ancestors(state.sel).filter((p, i, a) => ou(p).settings || i === a.length - 1);
+  const levels = chain.map(p => ({ p, s: eff(p) }));
+  const all = [...new Set(levels.flatMap(l => l.s[key]))].sort();
+  return all.map(u => {
+    let addedAt = null, removedAt = null;
+    for (let i = 0; i < levels.length; i++) {
+      const has = levels[i].s[key].includes(u), prev = i ? levels[i - 1].s[key].includes(u) : false;
+      if (has && !prev) { addedAt = levels[i].p; removedAt = null; }
+      if (!has && prev) removedAt = levels[i].p;
+    }
+    return { u, present: levels.at(-1).s[key].includes(u), addedAt, removedAt };
+  });
+}
+function lvlColor(p) { const i = ancestors(p).length - 1; return LVL_COLORS[i % LVL_COLORS.length]; }
+function tag(p, verb) { return `<span class="tag"><i style="background:${lvlColor(p)}"></i>${verb} ${esc(p === state.sel ? 'here' : short(p))}</span>`; }
+function I3() {
+  const chain = ancestors(state.sel);
+  let html = head() + `<p class="question"><b>Blame, like <code>git blame</code>, across all ancestors.</b> Every site and setting is tagged with the OU that set it. Sites removed somewhere along the way stay visible, struck through, tagged with where they were removed. Answers "why does this OU have X?" without picking a comparison.</p>`;
+  html += `<section class="card"><div class="toolbar"><span class="legend">${chain.map(p => `<span class="tag"><i style="background:${lvlColor(p)}"></i>${esc(short(p))}${ou(p).settings ? '' : ' (inherits)'}</span>`).join('<span class="same">›</span>')}</span><span style="flex:1"></span>
+    <label class="opt" style="margin:0"><input type="checkbox" id="showRemoved" ${state.showRemoved ? 'checked' : ''}><span>Show removed</span></label></div>`;
+  for (const [k, label] of SCALARS) {
+    // where was the current value last set?
+    const levels = chain.filter(p => ou(p).settings);
+    let setAt = levels[0], prevVal = null;
+    for (let i = 1; i < levels.length; i++) if (ou(levels[i]).settings[k] !== ou(levels[i - 1]).settings[k]) { setAt = levels[i]; prevVal = ou(levels[i - 1]).settings[k]; }
+    const v = eff(state.sel)[k];
+    html += `<div class="setting"><div class="name">${label}</div><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">${scalarEditor(k, v)} ${tag(setAt, setAt === levels[0] ? 'set at' : 'changed at')}${prevVal !== null ? `<span class="same">was ${esc(show(k, prevVal))}</span>` : ''}</div></div>`;
+  }
+  for (const [k, label] of LISTS) {
+    const rows = blameList(k).filter(r => r.present || state.showRemoved);
+    html += `<div class="setting"><div class="name">${label}</div><div><div class="blame">`;
+    for (const r of rows) {
+      const p = r.present ? r.addedAt : r.removedAt;
+      html += `<div class="ln ${r.present ? '' : 'gone'}"><span class="bar" style="background:${lvlColor(p)}"></span><span class="t">${esc(r.u)}</span><span class="who">${r.present ? tag(r.addedAt, 'added at') : tag(r.removedAt, 'removed at')} ${r.present ? `<button class="text" style="padding:0 6px" data-rm="${k}|${esc(r.u)}">×</button>` : `<button class="text" style="padding:0 6px" data-readd="${k}|${esc(r.u)}">↺</button>`}</span></div>`;
+    }
+    html += `</div><div class="diff" style="border-top:0;border-radius:0 0 6px 6px">${addInput(k, label)}</div></div></div>`;
+  }
+  return html + `</section>`;
+}
+
+// ================================================================ I4: per-URL inheritance (overlay)
+function overlayFor(p) {
+  if (overlay[p]) return overlay[p];
+  const own = ou(p).settings, pp = parentPath(p);
+  const par = pp ? eff(pp) : null;
+  const o = { inherit: {}, lists: {} };
+  for (const [k] of SCALARS) o.inherit[k] = !own || !par || own[k] === par[k];
+  for (const [k] of LISTS) o.lists[k] = { add: own && par ? own[k].filter(u => !par[k].includes(u)) : [], remove: own && par ? par[k].filter(u => !own[k].includes(u)) : [], local: own && !par ? own[k] : null };
+  o.vals = own ? { ...own } : {};
+  return (overlay[p] = o);
+}
+function I4() {
+  const pp = parentPath(state.sel);
+  if (!pp) return head() + `<div class="card pad">The root OU has nothing to inherit. Pick a sub-OU.</div>`;
+  const par = eff(pp), o = overlayFor(state.sel);
+  let html = head() + `<p class="question"><b>Inheritance per setting and per site.</b> This OU stores only its edits: each setting is <i>Inherit</i> or <i>Override</i>, and each list keeps the parent's sites unless you drop one, plus its own additions. A change to the parent flows down automatically.</p>`;
+  html += `<div class="warnbox"><b>The catch:</b> Chrome doesn't merge extension policy, a child OU gets one whole copy. So the dashboard would store the edits somewhere else (script properties), then flatten and re-write every descendant OU whenever any ancestor is saved. If someone edits in the Admin console or a save half-fails, the copies drift. Groups still replace OU settings as a whole.</div>`;
+  html += `<section class="card"><h2>Rules <span class="hint">parent: ${esc(short(pp))}</span></h2>`;
+  for (const [k, label] of SCALARS) {
+    const inh = o.inherit[k];
+    const v = inh ? par[k] : (o.vals[k] ?? par[k]);
+    html += `<div class="setting"><div class="name">${label}<span class="hint"><span class="seg"><button data-inh="${k}|1" class="${inh ? 'on' : ''}">Inherit</button><button data-inh="${k}|0" class="${inh ? '' : 'on'}">Override</button></span></span></div>
+      <div class="${inh ? 'ro' : ''}" style="${inh ? 'opacity:.6' : ''}">${scalarEditor(k, v).replace('data-scalar', 'data-ov')}${inh ? ` <span class="same">from ${esc(short(pp))}</span>` : (v !== par[k] ? ` <span class="same">parent: ${esc(show(k, par[k]))}</span>` : '')}</div></div>`;
+  }
+  for (const [k, label] of LISTS) {
+    const L = o.lists[k];
+    html += `<div class="setting"><div class="name">${label}<span class="hint stat"><span class="a">+${L.add.length}</span> <span class="d">−${L.remove.length}</span> on top of parent</span></div><div><div class="overlay">`;
+    html += `<div class="grp">Inherited from ${esc(short(pp))} (${par[k].length})</div>`;
+    for (const u of par[k]) { const dropped = L.remove.includes(u); html += `<div class="overlay-row ${dropped ? 'dropped' : ''}"><span class="t">${esc(u)}</span><span class="seg"><button data-keep="${k}|${esc(u)}" class="${dropped ? '' : 'on'}">Keep</button><button data-drop="${k}|${esc(u)}" class="${dropped ? 'on' : ''}">Drop here</button></span></div>`; }
+    if (!par[k].length) html += `<div class="overlay-row"><span class="t same">none</span></div>`;
+    html += `<div class="grp">Added here (${L.add.length})</div>`;
+    for (const u of L.add) html += `<div class="overlay-row"><span class="t" style="color:var(--add-text)">+ ${esc(u)}</span><button class="text" style="padding:0 8px" data-unadd="${k}|${esc(u)}">×</button></div>`;
+    html += `<div class="addrow" style="display:flex;gap:6px;padding:6px;background:var(--ctx)"><input type="text" placeholder="Add here…" data-ovadd="${k}" style="font-family:ui-monospace,monospace;font-size:12px;padding:4px 8px"><button class="outline" style="padding:4px 10px" data-ovaddbtn="${k}">Add</button></div>`;
+    html += `</div></div></div>`;
+  }
+  html += `</section><section class="card"><h2>What gets written to ${esc(state.sel)} <span class="hint">(flattened)</span></h2><pre style="margin:16px 24px">${esc(JSON.stringify(flatten(state.sel), null, 2))}</pre></section>`;
+  return html;
+}
+function flatten(p) {
+  const par = eff(parentPath(p)), o = overlayFor(p), out = {};
+  for (const [k] of SCALARS) out[k] = o.inherit[k] ? par[k] : (o.vals[k] ?? par[k]);
+  for (const [k] of LISTS) out[k] = [...par[k].filter(u => !o.lists[k].remove.includes(u)), ...o.lists[k].add];
+  return out;
+}
+function wireI4(root) {
+  const o = overlayFor(state.sel), par = eff(parentPath(state.sel));
+  root.querySelectorAll('[data-inh]').forEach(b => b.onclick = () => { const [k, v] = b.dataset.inh.split('|'); o.inherit[k] = v === '1'; if (!o.inherit[k] && o.vals[k] === undefined) o.vals[k] = par[k]; render(); });
+  root.querySelectorAll('[data-ov]').forEach(i => i.onchange = () => { o.vals[i.dataset.ov] = i.type === 'checkbox' ? i.checked : i.value; render(); });
+  root.querySelectorAll('[data-drop]').forEach(b => b.onclick = () => { const [k, u] = b.dataset.drop.split('|'); if (!o.lists[k].remove.includes(u)) o.lists[k].remove.push(u); render(); });
+  root.querySelectorAll('[data-keep]').forEach(b => b.onclick = () => { const [k, u] = b.dataset.keep.split('|'); o.lists[k].remove = o.lists[k].remove.filter(x => x !== u); render(); });
+  root.querySelectorAll('[data-unadd]').forEach(b => b.onclick = () => { const [k, u] = b.dataset.unadd.split('|'); o.lists[k].add = o.lists[k].add.filter(x => x !== u); render(); });
+  root.querySelectorAll('[data-ovaddbtn]').forEach(b => { const k = b.dataset.ovaddbtn, inp = root.querySelector(`[data-ovadd="${k}"]`); const go = () => { const v = inp.value.trim().toLowerCase(); if (v && !o.lists[k].add.includes(v)) o.lists[k].add.push(v); render(); }; b.onclick = go; inp.onkeydown = e => e.key === 'Enter' && go(); });
+}
+
+// ================================================================ I5: ancestor matrix
+function I5() {
+  const chain = ancestors(state.sel);
+  const cols = chain.map(p => ({ p, s: eff(p), own: !!ou(p).settings }));
+  let html = head() + `<p class="question"><b>The whole chain at once.</b> One column per OU from the root down to this one. A coloured cell is where something changes: <span style="color:var(--add-text)">green ✓</span> added at that level, <span style="color:var(--del-text)">red ✗</span> removed. Plain cells just carry the value down. Good for spotting where a site came from in deep trees; no editing here.</p>`;
+  html += `<section class="card"><div class="tablewrap" style="padding-top:16px"><table class="matrix"><thead><tr><th>Setting / site</th>${cols.map(c => `<th><span class="tag"><i style="background:${lvlColor(c.p)}"></i>${esc(ou(c.p).name)}</span>${c.own ? '' : '<br><span class="same">inherits</span>'}</th>`).join('')}</tr></thead><tbody>`;
+  html += `<tr class="sec"><td colspan="${cols.length + 1}">Settings</td></tr>`;
+  for (const [k, label] of SCALARS) {
+    html += `<tr><td style="font-family:Roboto,system-ui">${label}</td>` + cols.map((c, i) => { const v = c.s[k], ch = i > 0 && v !== cols[i - 1].s[k]; return `<td class="${ch ? 'addc' : 'off'}" title="${esc(show(k, v))}">${esc(show(k, v).length > 22 ? show(k, v).slice(0, 20) + '…' : show(k, v))}</td>`; }).join('') + `</tr>`;
+  }
+  for (const [k, label] of LISTS) {
+    html += `<tr class="sec"><td colspan="${cols.length + 1}">${label}</td></tr>`;
+    const all = [...new Set(cols.flatMap(c => c.s[k]))].sort();
+    for (const u of all) {
+      html += `<tr><td>${esc(u)}</td>` + cols.map((c, i) => {
+        const has = c.s[k].includes(u), prev = i > 0 && cols[i - 1].s[k].includes(u);
+        if (has && (i === 0 || !prev)) return `<td class="${i === 0 ? 'on' : 'addc'}">✓</td>`;
+        if (!has && prev) return `<td class="delc">✗</td>`;
+        return `<td class="${has ? 'on' : 'off'}">${has ? '✓' : '·'}</td>`;
+      }).join('') + `</tr>`;
+    }
+  }
+  return html + `</tbody></table></div></section>`;
+}
+
+// ================================================================ Expiry data
+const DAYS = ['sun','mon','tue','wed','thu','fri','sat'];
+const today0 = new Date(NOW); today0.setHours(0, 0, 0, 0);
+const dayAt = (offsetDays, hh = 23, mm = 59) => { const d = new Date(today0); d.setDate(d.getDate() + offsetDays); d.setHours(hh, mm, 0, 0); return d.getTime(); };
+const sched = [
+  { id: 1, name: 'School hours', days: ['mon','tue','wed','thu','fri'], start: '08:00', end: '15:00', mode: 'allowlist', allow: [], block: [], from: null, until: null },
+  { id: 2, name: 'Lunch', days: ['mon','tue','wed','thu','fri'], start: '11:45', end: '12:30', mode: '', allow: ['youtube.com'], block: [], from: null, until: dayAt(21) },
+  { id: 3, name: 'Science fair research', days: ['mon','tue','wed','thu','fri'], start: '09:00', end: '10:00', mode: '', allow: ['nationalgeographic.com'], block: [], from: dayAt(-14, 0, 0), until: dayAt(-2) },
+  { id: 4, name: 'Typing test', days: [], start: '', end: '', mode: '', allow: ['typingclub.com'], block: [], from: NOW - 20 * 60e3, until: NOW + 2 * H + 40 * 60e3 },
+  { id: 5, name: 'Field trip day', days: [], start: '', end: '', mode: 'blocklist', allow: [], block: [], from: dayAt(6, 7, 0), until: dayAt(6, 16, 0) },
+];
+let nextId = 6;
+const exState = { selId: 2 };
+const fmtDate = t => new Date(t).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+const fmtDT = t => new Date(t).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+function rel(ms) {
+  const a = Math.abs(ms);
+  const s = a < H ? `${Math.round(a / 60e3)} min` : a < 2 * D ? `${Math.floor(a / H)}h ${Math.round((a % H) / 60e3)}m` : `${Math.round(a / D)} days`;
+  return ms >= 0 ? `in ${s}` : `${s} ago`;
+}
+const isOneOff = s => !s.days.length;
+function statusOf(s) {
+  if (s.until && s.until < NOW) return { cls: 'dead', txt: `Expired ${fmtDate(s.until)} · removed on next save` };
+  if (s.from && s.from > NOW) return { cls: '', txt: `Starts ${fmtDT(s.from)} (${rel(s.from - NOW)})` };
+  if (isOneOff(s)) return { cls: 'live', txt: `On now · ends ${rel(s.until - NOW)} (${fmtDT(s.until)})` };
+  if (s.until) return { cls: s.until - NOW < 7 * D ? 'soon' : '', txt: `Ends ${rel(s.until - NOW)} · last day ${fmtDate(s.until)}` };
+  return { cls: '', txt: 'Repeats every week, no end' };
+}
+const toLocalInput = t => { if (!t) return ''; const d = new Date(t); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
+const toDateInput = t => toLocalInput(t).slice(0, 10);
+function schedJson() {
+  const tz = '-07:00';
+  const iso = t => t ? new Date(t - 7 * H).toISOString().slice(0, 16) + tz : undefined;
+  return JSON.stringify(sched.filter(s => !(s.until && s.until < NOW)).map(s => { const o = { name: s.name }; if (s.days.length) Object.assign(o, { days: s.days, start: s.start, end: s.end }); if (s.from) o.from = iso(s.from); if (s.until) o.until = iso(s.until); if (s.mode) o.mode = s.mode; if (s.allow.length) o.allow = s.allow; if (s.block.length) o.block = s.block; return o; }), null, 2);
+}
+const jsonCard = () => `<section class="card"><h2>Saved as <span class="hint">expired entries dropped; extension ignores anything outside from/until</span></h2><pre style="margin:16px 24px">${esc(schedJson())}</pre></section>`;
+function daysHtml(s) { return `<div class="days">${['mon','tue','wed','thu','fri','sat','sun'].map(d => `<label><input type="checkbox" ${s.days.includes(d) ? 'checked' : ''} disabled>${d[0].toUpperCase() + d.slice(1)}</label>`).join('')}</div>`; }
+function schedBody(s) {
+  const extra = `${s.mode ? `Mode: <b>${SHOW.mode(s.mode)}</b>` : 'Mode: no change'}${s.allow.length ? ` · also allow <code>${s.allow.join('</code> <code>')}</code>` : ''}`;
+  if (isOneOff(s)) return `<div class="hint">${extra}</div>`;
+  return `<div class="schedgrid"><div><label>Name</label><input type="text" value="${esc(s.name)}" readonly></div><div><label>Start</label><input type="text" value="${s.start}" readonly></div><div><label>End</label><input type="text" value="${s.end}" readonly></div><div><label>Mode while on</label><input type="text" value="${s.mode ? SHOW.mode(s.mode) : 'No change'}" readonly></div></div>${daysHtml(s)}<div class="hint">${extra}</div>`;
+}
+const presetsUntil = [['1 week', () => dayAt(7)], ['3 weeks', () => dayAt(21)], ['End of month', () => { const d = new Date(today0); d.setMonth(d.getMonth() + 1, 0); d.setHours(23, 59); return d.getTime(); }], ['Winter break (Dec 19)', () => new Date(new Date(NOW).getFullYear(), 11, 19, 23, 59).getTime()]];
+const presetsFor = [['30 min', .5], ['1 hour', 1], ['3 hours', 3], ['Rest of today', null]];
+
+// ================================================================ E1: an "Ends" field on every schedule
+function E1() {
+  let html = exHead() + `<p class="question"><b>Every schedule gets a "Runs" setting.</b> Weekly with no end (today's behaviour), weekly until a date, or just once between two times. One list, one concept: a "next 3 hours" allow is just a one-time schedule.</p>`;
+  html += `<section class="card"><h2>Schedules <span class="spacer"></span><button class="text" data-newonce>+ Allow something for a while</button><button class="text">+ Add schedule</button></h2>`;
+  for (const s of sched) {
+    const st = statusOf(s), kind = isOneOff(s) ? 'once' : s.until ? 'until' : 'forever';
+    html += `<div class="schedule ${st.cls === 'dead' ? 'expired' : ''}"><div style="display:flex;justify-content:space-between;gap:8px;margin-bottom:8px"><b>${esc(s.name)}</b><span class="status ${st.cls}">${st.txt}</span></div>${schedBody(s)}
+      <div class="expiry"><span class="lbl">Runs</span>
+      <label class="opt"><input type="radio" name="k${s.id}" data-kind="${s.id}|forever" ${kind === 'forever' ? 'checked' : ''}><span>Every week, no end</span></label>
+      <label class="opt"><input type="radio" name="k${s.id}" data-kind="${s.id}|until" ${kind === 'until' ? 'checked' : ''}><span>Every week until <input type="date" data-until="${s.id}" value="${toDateInput(s.until)}" style="width:auto;padding:2px 6px" ${kind === 'until' ? '' : 'disabled'}></span></label>
+      ${kind === 'until' ? `<div class="chips" style="margin-left:24px">${presetsUntil.map(([l], i) => `<button data-pu="${s.id}|${i}">${l}</button>`).join('')}</div>` : ''}
+      <label class="opt"><input type="radio" name="k${s.id}" data-kind="${s.id}|once" ${kind === 'once' ? 'checked' : ''}><span>Once, from <input type="datetime-local" data-from="${s.id}" value="${toLocalInput(s.from)}" style="width:auto;padding:2px 6px" ${kind === 'once' ? '' : 'disabled'}> to <input type="datetime-local" data-to="${s.id}" value="${toLocalInput(s.until)}" style="width:auto;padding:2px 6px" ${kind === 'once' ? '' : 'disabled'}></span></label>
+      ${kind === 'once' ? `<div class="chips" style="margin-left:24px">Starting now for: ${presetsFor.map(([l], i) => `<button data-pf="${s.id}|${i}">${l}</button>`).join('')}</div>` : ''}
+      </div></div>`;
+  }
+  return html + `</section>` + jsonCard();
+}
+function setFor(s, hours) { s.from = NOW; s.until = hours == null ? dayAt(0) : NOW + hours * H; }
+function wireE1(root) {
+  const get = id => sched.find(s => s.id === +id);
+  root.querySelectorAll('[data-kind]').forEach(r => r.onchange = () => { const [id, k] = r.dataset.kind.split('|'); const s = get(id);
+    if (k === 'forever') { s.until = null; s.from = null; if (!s.days.length) Object.assign(s, { days: ['mon','tue','wed','thu','fri'], start: '08:00', end: '15:00' }); }
+    if (k === 'until') { s.from = null; s.until = s.until && s.until > NOW ? s.until : dayAt(21); if (!s.days.length) Object.assign(s, { days: ['mon','tue','wed','thu','fri'], start: '08:00', end: '15:00' }); }
+    if (k === 'once') { s.days = []; setFor(s, 3); }
+    render(); });
+  root.querySelectorAll('[data-until]').forEach(i => i.onchange = () => { const s = get(i.dataset.until); const d = new Date(i.value + 'T23:59'); s.until = d.getTime(); render(); });
+  root.querySelectorAll('[data-from]').forEach(i => i.onchange = () => { get(i.dataset.from).from = new Date(i.value).getTime(); render(); });
+  root.querySelectorAll('[data-to]').forEach(i => i.onchange = () => { get(i.dataset.to).until = new Date(i.value).getTime(); render(); });
+  root.querySelectorAll('[data-pu]').forEach(b => b.onclick = () => { const [id, i] = b.dataset.pu.split('|'); get(id).until = presetsUntil[i][1](); render(); });
+  root.querySelectorAll('[data-pf]').forEach(b => b.onclick = () => { const [id, i] = b.dataset.pf.split('|'); setFor(get(id), presetsFor[i][1]); render(); });
+  root.querySelectorAll('[data-newonce]').forEach(b => b.onclick = () => { sched.unshift({ id: nextId++, name: 'New temporary allow', days: [], start: '', end: '', mode: '', allow: ['example.com'], block: [], from: NOW, until: NOW + 3 * H }); render(); });
+}
+
+// ================================================================ E2: a separate "Temporary changes" card with a sentence builder
+const e2 = { action: 'allow', site: '', dur: '3', startAt: 'now' };
+function E2() {
+  const temps = sched.filter(isOneOff), weekly = sched.filter(s => !isOneOff(s));
+  let html = exHead() + `<p class="question"><b>Temporary changes are their own thing.</b> A sentence at the top for the common case ("allow pbskids.org for the next 3 hours") with a live countdown. Weekly schedules stay as they are, plus a small "Stop after…" on each.</p>`;
+  html += `<section class="card"><h2>Temporary changes <span class="hint">for this OU, everyone in it</span></h2>
+    <div class="sentence"><select id="e2a"><option value="allow" ${e2.action === 'allow' ? 'selected' : ''}>Allow</option><option value="block" ${e2.action === 'block' ? 'selected' : ''}>Block</option><option value="allowlist" ${e2.action === 'allowlist' ? 'selected' : ''}>Switch to allowlist</option><option value="blocklist" ${e2.action === 'blocklist' ? 'selected' : ''}>Switch to blocklist</option></select>
+      ${e2.action === 'allow' || e2.action === 'block' ? `<input type="text" id="e2s" placeholder="pbskids.org" value="${esc(e2.site)}">` : ''}
+      <span>for</span><select id="e2d">${[['0.5', '30 minutes'], ['1', '1 hour'], ['3', '3 hours'], ['today', 'the rest of today'], ['168', '1 week'], ['504', '3 weeks']].map(([v, l]) => `<option value="${v}" ${e2.dur === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
+      <span>starting</span><select id="e2t"><option value="now">now</option><option value="tomorrow8" ${e2.startAt === 'tomorrow8' ? 'selected' : ''}>tomorrow 8:00 am</option><option value="mon8" ${e2.startAt === 'mon8' ? 'selected' : ''}>next Monday 8:00 am</option></select>
+      <button id="e2go">Add</button></div>`;
+  if (!temps.length) html += `<p class="pad hint" style="margin:0">Nothing temporary right now.</p>`;
+  for (const s of temps) {
+    const st = statusOf(s), total = s.until - s.from, left = Math.max(0, Math.min(1, (s.until - NOW) / total));
+    const what = s.mode ? `Switch to ${SHOW.mode(s.mode).toLowerCase()}` : `${s.allow.length ? 'Allow' : 'Block'} <code>${esc((s.allow.length ? s.allow : s.block).join(', '))}</code>`;
+    html += `<div class="tmp" style="${st.cls === 'dead' ? 'opacity:.5' : ''}"><div><b>${what}</b> <span class="hint">· ${esc(s.name)}</span><br><span class="status ${st.cls}">${st.txt}</span></div>
+      <div class="buttons" style="margin:0">${s.from <= NOW && s.until > NOW ? `<button class="outline" data-ext="${s.id}">+1 hour</button>` : ''}<button class="danger" data-end="${s.id}">${s.from > NOW ? 'Cancel' : 'End now'}</button></div>
+      ${s.from <= NOW ? `<div class="bar"><i style="width:${(left * 100).toFixed(1)}%"></i></div>` : ''}</div>`;
+  }
+  html += `</section><section class="card"><h2>Schedules <span class="spacer"></span><button class="text">+ Add schedule</button></h2>`;
+  for (const s of weekly) {
+    const st = statusOf(s);
+    html += `<div class="schedule ${st.cls === 'dead' ? 'expired' : ''}"><div style="display:flex;justify-content:space-between;gap:8px;margin-bottom:8px"><b>${esc(s.name)}</b><span><span class="status ${st.cls}">${st.txt}</span> <button class="text" data-stopafter="${s.id}">${s.until ? 'Change end' : '⏱ Stop after…'}</button></span></div>${schedBody(s)}
+      ${exState.stopAfter === s.id ? `<div class="expiry"><span class="lbl">Stop this schedule after</span><div class="chips">${presetsUntil.map(([l], i) => `<button data-pu="${s.id}|${i}">${l}</button>`).join('')}<input type="date" data-until="${s.id}" value="${toDateInput(s.until)}" style="width:auto;padding:2px 6px">${s.until ? `<button data-noend="${s.id}">No end</button>` : ''}</div></div>` : ''}</div>`;
+  }
+  return html + `</section>` + jsonCard();
+}
+function wireE2(root) {
+  const get = id => sched.find(s => s.id === +id);
+  const a = root.querySelector('#e2a'); if (a) a.onchange = () => { e2.action = a.value; render(); };
+  const si = root.querySelector('#e2s'); if (si) si.oninput = () => { e2.site = si.value; };
+  root.querySelector('#e2d').onchange = e => { e2.dur = e.target.value; };
+  root.querySelector('#e2t').onchange = e => { e2.startAt = e.target.value; };
+  root.querySelector('#e2go').onclick = () => {
+    let from = NOW;
+    if (e2.startAt === 'tomorrow8') from = dayAt(1, 8, 0);
+    if (e2.startAt === 'mon8') { const d = new Date(today0); d.setDate(d.getDate() + ((8 - d.getDay()) % 7 || 7)); d.setHours(8); from = d.getTime(); }
+    const until = e2.dur === 'today' ? (() => { const d = new Date(from); d.setHours(23, 59, 0, 0); return d.getTime(); })() : from + parseFloat(e2.dur) * H;
+    const site = (e2.site || 'pbskids.org').trim().toLowerCase();
+    const s = { id: nextId++, name: 'Temporary', days: [], start: '', end: '', mode: '', allow: [], block: [], from, until };
+    if (e2.action === 'allow') s.allow = [site]; else if (e2.action === 'block') s.block = [site]; else s.mode = e2.action;
+    sched.unshift(s); e2.site = ''; render();
+  };
+  root.querySelectorAll('[data-ext]').forEach(b => b.onclick = () => { get(b.dataset.ext).until += H; render(); });
+  root.querySelectorAll('[data-end]').forEach(b => b.onclick = () => { const i = sched.indexOf(get(b.dataset.end)); sched.splice(i, 1); render(); });
+  root.querySelectorAll('[data-stopafter]').forEach(b => b.onclick = () => { exState.stopAfter = exState.stopAfter === +b.dataset.stopafter ? null : +b.dataset.stopafter; render(); });
+  root.querySelectorAll('[data-pu]').forEach(b => b.onclick = () => { const [id, i] = b.dataset.pu.split('|'); get(id).until = presetsUntil[i][1](); render(); });
+  root.querySelectorAll('[data-until]').forEach(i => i.onchange = () => { get(i.dataset.until).until = new Date(i.value + 'T23:59').getTime(); render(); });
+  root.querySelectorAll('[data-noend]').forEach(b => b.onclick = () => { get(b.dataset.noend).until = null; render(); });
+}
+
+// ================================================================ E3: calendar timeline
+function E3() {
+  const start = dayAt(-7, 0, 0), N = 35;
+  const days = Array.from({ length: N }, (_, i) => { const d = new Date(start); d.setDate(d.getDate() + i); return d; });
+  let html = exHead() + `<p class="question"><b>See it on a calendar.</b> Five weeks, one row per schedule. Click a day in a row to make that the schedule's last day (✂). Click a day in the top "+ temporary" row to drop in a one-off window. The red line is now; hatched days are past.</p>`;
+  html += `<section class="card"><h2>Schedules <span class="spacer"></span><button class="text" data-tmpnow>+ Allow something for 3 hours, now</button></h2><div class="timeline" style="padding-top:12px"><div class="tl" style="grid-template-columns:180px repeat(${N}, 1fr)"><div></div>`;
+  html += days.map(d => `<div class="day ${d.getTime() === today0.getTime() ? 'today' : ''} ${d.getDay() % 6 === 0 ? 'wk' : ''}">${d.getDate() === 1 || d.getTime() === start ? d.toLocaleDateString(undefined, { month: 'short' }) + ' ' : ''}${d.getDate()}<br>${'SMTWTFS'[d.getDay()]}</div>`).join('');
+  const rows = [{ id: 0, name: '+ temporary (click a day)' }, ...sched];
+  for (const s of rows) {
+    const st = s.id ? statusOf(s) : null;
+    html += `<div class="name ${exState.selId === s.id ? 'sel' : ''}" data-selrow="${s.id}" title="${s.id ? esc(st.txt) : ''}" style="${s.id ? '' : 'color:var(--accent)'}${st && st.cls === 'dead' ? ';opacity:.5' : ''}">${esc(s.name)}</div>`;
+    for (const d of days) {
+      const t0 = d.getTime(), t1 = t0 + D - 1, wk = d.getDay() % 6 === 0;
+      let on = '', cut = '', now = '';
+      if (s.id) {
+        const inRange = (!s.from || s.from <= t1) && (!s.until || s.until >= t0);
+        if (inRange && (isOneOff(s) || s.days.includes(DAYS[d.getDay()]))) {
+          if (isOneOff(s)) { const a = Math.max(s.from, t0), b = Math.min(s.until, t1); const L = Math.min(80, (a - t0) / D * 100), W = Math.max(20, (b - a) / D * 100); on = `<span class="on" style="left:${L.toFixed(0)}%;right:auto;width:${Math.min(W, 100 - L).toFixed(0)}%;background:var(--lvl2)"></span>`; }
+          else on = `<span class="on"></span>`;
+        }
+        if (s.until && s.until >= t0 && s.until <= t1 && !isOneOff(s)) cut = '<span class="cut" title="Last day">✂</span>';
+      }
+      if (NOW >= t0 && NOW <= t1) now = `<span class="nowline" style="left:${((NOW - t0) / D * 100).toFixed(1)}%"></span>`;
+      html += `<div class="cell ${wk ? 'wk' : ''}" data-cell="${s.id}|${t0}">${t1 < NOW ? '<span class="past"></span>' : ''}${on}${cut}${now}</div>`;
+    }
+  }
+  html += `</div></div>`;
+  const s = sched.find(x => x.id === exState.selId);
+  if (s) { const st = statusOf(s); html += `<div class="sidepanel"><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><b>${esc(s.name)}</b><span class="status ${st.cls}">${st.txt}</span><span style="flex:1"></span>${s.until && !isOneOff(s) ? `<button class="outline" data-noend="${s.id}">Remove end date</button>` : ''}<button class="danger" data-del="${s.id}">Delete</button></div>${schedBody(s)}</div>`; }
+  return html + `</section>` + jsonCard();
+}
+function wireE3(root) {
+  const get = id => sched.find(s => s.id === +id);
+  root.querySelectorAll('[data-selrow]').forEach(n => n.onclick = () => { exState.selId = +n.dataset.selrow; render(); });
+  root.querySelectorAll('[data-cell]').forEach(c => c.onclick = () => {
+    const [id, t0] = c.dataset.cell.split('|').map(Number);
+    if (id === 0) { const from = Math.max(NOW, t0 + 8 * H); const s = { id: nextId++, name: 'Temporary allow', days: [], start: '', end: '', mode: '', allow: ['example.com'], block: [], from, until: from + 3 * H }; sched.push(s); exState.selId = s.id; render(); return; }
+    const s = get(id); exState.selId = id;
+    if (isOneOff(s)) { const dur = s.until - s.from; s.from = Math.max(NOW, t0 + 8 * H); s.until = s.from + dur; }
+    else s.until = t0 + D - 60e3;
+    render();
+  });
+  root.querySelectorAll('[data-tmpnow]').forEach(b => b.onclick = () => { const s = { id: nextId++, name: 'Temporary allow', days: [], start: '', end: '', mode: '', allow: ['example.com'], block: [], from: NOW, until: NOW + 3 * H }; sched.push(s); exState.selId = s.id; render(); });
+  root.querySelectorAll('[data-noend]').forEach(b => b.onclick = () => { get(b.dataset.noend).until = null; render(); });
+  root.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { sched.splice(sched.indexOf(get(b.dataset.del)), 1); render(); });
+}
+function exHead() { return `<div class="pagehead"><div><div class="crumb">Settings · Acme Schools › Students › Grade 5</div><h1>Grade 5</h1></div><span class="chip local">Locally applied</span></div>`; }
+
+// ================================================================ switcher, tree, render
+const VARIANTS = [
+  ['I1', 'Unified diff (git diff)', I1, w => wireEdits(w)],
+  ['I2', 'Split diff (side by side)', I2, () => {}],
+  ['I3', 'Blame: who set each line, all ancestors', I3, w => { wireEdits(w); const c = w.querySelector('#showRemoved'); if (c) c.onchange = () => { state.showRemoved = c.checked; render(); }; }],
+  ['I4', 'Per-setting & per-URL inheritance', I4, wireI4],
+  ['I5', 'Ancestor matrix', I5, () => {}],
+  ['E1', '"Runs" option on every schedule', E1, wireE1],
+  ['E2', 'Temporary-changes card + countdown', E2, wireE2],
+  ['E3', 'Calendar timeline', E3, wireE3],
+];
+function current() { let v = 'I1'; try { v = new URLSearchParams(location.search).get('variant') || 'I1'; } catch (e) {} return VARIANTS.find(x => x[0] === v) ? v : 'I1'; }
+let cur = current();
+function go(v) { cur = v; try { const u = new URL(location.href); u.searchParams.set('variant', v); history.replaceState(null, '', u); } catch (e) {} render(); $('view').parentElement.scrollTop = 0; }
+function step(dir) { const i = VARIANTS.findIndex(x => x[0] === cur); go(VARIANTS[(i + dir + VARIANTS.length) % VARIANTS.length][0]); }
+function renderSwitcher() {
+  const v = VARIANTS.find(x => x[0] === cur);
+  $('switcher').innerHTML = `<button id="prev" title="Previous (←)">←</button><span class="lbl">${v[0]} · ${esc(v[1])}</span><button id="next" title="Next (→)">→</button>
+    <span class="grp"><button data-jump="I1" class="${cur[0] === 'I' ? 'on' : ''}">Inheritance</button><button data-jump="E1" class="${cur[0] === 'E' ? 'on' : ''}">Expiry</button></span>`;
+  $('prev').onclick = () => step(-1); $('next').onclick = () => step(1);
+  $('switcher').querySelectorAll('[data-jump]').forEach(b => b.onclick = () => go(b.dataset.jump));
+}
+function renderTree() {
+  $('tree').innerHTML = OUS.map(o => {
+    const depth = ancestors(o.path).length - 1;
+    return `<div class="node ${o.path === state.sel ? 'selected' : ''}" data-path="${esc(o.path)}" style="padding-left:${depth * 18}px"><span class="twisty">${depth < 2 ? '▾' : ''}</span><span class="label">${esc(o.name)}</span><span class="sub">${o.settings ? 'Locally applied' : 'Inherited'}</span></div>`;
+  }).join('');
+  $('tree').querySelectorAll('.node').forEach(n => n.onclick = () => { state.sel = n.dataset.path; state.compare = 'parent'; if (cur[0] === 'E') go('I1'); else render(); });
+}
+function render() {
+  const v = VARIANTS.find(x => x[0] === cur);
+  const view = $('view');
+  view.innerHTML = v[2]();
+  wire(view); v[3](view);
+  const hs = view.querySelector('#hideSame'); if (hs) hs.onchange = () => { state.hideSame = hs.checked; render(); };
+  view.querySelectorAll('[data-fold]').forEach(f => f.onclick = () => { state.foldOpen[f.dataset.fold] = true; render(); });
+  renderTree(); renderSwitcher();
+}
+document.addEventListener('keydown', e => {
+  if (e.target.closest('input, textarea, select, [contenteditable]')) return;
+  if (e.key === 'ArrowLeft') step(-1); if (e.key === 'ArrowRight') step(1);
+});
+render();
+</script>
+</body>
+</html>
