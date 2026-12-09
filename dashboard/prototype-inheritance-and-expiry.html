@@ -1,17 +1,16 @@
 <!doctype html>
 <!--
-  PROTOTYPE, throwaway. Not part of the dashboard. Not deployed.
-  Question 1: how should an OU show inheritance setting by setting (diff vs parent / all ancestors)?
-  Question 2: how should a schedule expire, or a one-off "for the next 3 hours" window work?
-  Five inheritance variants (I1–I5) and three expiry variants (E1–E3), switchable with ?variant= and the bar at the bottom (or ← →).
-  Everything is mock data in memory. Edits are live so you can watch diffs update; nothing is saved.
+  PROTOTYPE (round 2), throwaway. Not part of the dashboard. Not deployed.
+  Q1: where does the button that opens the side-by-side "compare with parent" view (I2 from round 1) go? B1–B5.
+  Q2: schedules that expire or run once: E1's "Runs" option restyled to match the site, plus E2's sentence for quick temporary changes. S1–S2.
+  Switch with ?variant= or the black bar at the bottom (or ← →). Mock data in memory; nothing is saved.
 -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>PROTOTYPE · Inheritance diffs and expiring schedules</title>
-<meta name="claude:search" content="A throwaway UI prototype of a URL filter admin dashboard. Flip between variants that show how an organizational unit's settings differ from its parents, like git diff, split diff, git blame and an ancestor matrix, and variants for schedules that expire or run once for a few hours. Mock data only.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PROTOTYPE · Inheritance diffs and expiring schedules</title>
+<meta name="claude:search" content="A throwaway UI prototype of a URL filter admin dashboard. Flip between variants that place a compare-with-parent button in different spots and open a side-by-side diff, and variants of a schedule editor with expiring and one-time schedules and a sentence for quick temporary allows. Mock data only.">
 <style>
 
     :root {
@@ -156,116 +155,107 @@
     }
   
 /* ---- prototype-only additions ---- */
-:root { --add:#e6ffec; --add-strong:#abf2bc; --add-text:#116329; --del:#ffebe9; --del-strong:#ffcecb; --del-text:#82071e; --ctx:#f6f8fa;
-  --lvl0:#8250df; --lvl1:#0969da; --lvl2:#bf8700; --lvl3:#1a7f37; }
-@media (prefers-color-scheme: dark) { :root { --add:#12261e; --add-strong:#1f4a2c; --add-text:#7ee787; --del:#25171c; --del-strong:#5a1e22; --del-text:#ffa198; --ctx:#232629;
-  --lvl0:#d2a8ff; --lvl1:#79c0ff; --lvl2:#e3b341; --lvl3:#56d364; } }
+:root { --add:#e6ffec; --add-text:#116329; --del:#ffebe9; --del-text:#82071e; --ctx:#f6f8fa; }
+@media (prefers-color-scheme: dark) { :root { --add:#12261e; --add-text:#7ee787; --del:#25171c; --del-text:#ffa198; --ctx:#232629; } }
 .protobanner { background:#fff4ce; color:#5c4400; padding:8px 24px; font-size:13px; border-bottom:1px solid #e6d28a; }
 @media (prefers-color-scheme: dark) { .protobanner { background:#3a3000; color:#f0d77a; border-color:#5c4b00; } }
-.question { margin:0 0 16px; color:var(--muted); font-size:13px; }
+.question { margin:0 0 16px; color:var(--muted); font-size:13px; background:var(--card); border:1px dashed #d4b106; border-radius:8px; padding:10px 14px; }
 .question b { color:var(--text); }
-.toolbar { display:flex; gap:12px; align-items:center; flex-wrap:wrap; padding:12px 24px; border-bottom:1px solid var(--border); background:var(--card); border-radius:8px 8px 0 0; }
-.toolbar select { width:auto; }
-.stat { font-family:ui-monospace,monospace; font-size:12px; }
-.stat .a { color:var(--add-text); } .stat .d { color:var(--del-text); }
-.diff { font-family:ui-monospace,monospace; font-size:13px; border:1px solid var(--border); border-radius:6px; overflow:hidden; }
-.diff .hunk { background:var(--accent-bg); color:var(--muted); padding:2px 10px; font-size:12px; }
-.diff .ln { display:flex; align-items:center; min-height:24px; }
-.diff .ln .g { width:24px; flex:0 0 24px; text-align:center; user-select:none; color:var(--muted); }
-.diff .ln .t { flex:1; padding:2px 6px; overflow-wrap:anywhere; }
-.diff .ln .x { visibility:hidden; background:none; color:var(--muted); padding:0 8px; font-weight:400; }
-.diff .ln:hover .x { visibility:visible; }
-.diff .ln.add { background:var(--add); } .diff .ln.add .g { color:var(--add-text); background:var(--add-strong); }
-.diff .ln.del { background:var(--del); } .diff .ln.del .g { color:var(--del-text); background:var(--del-strong); }
-.diff .ln.del .t { text-decoration:line-through; text-decoration-color:var(--del-text); }
-.diff .ln.ctx .t { color:var(--muted); }
-.diff .fold { padding:3px 10px; background:var(--ctx); color:var(--accent); cursor:pointer; font-size:12px; }
-.diff .addrow { display:flex; gap:6px; padding:6px; border-top:1px solid var(--border); background:var(--ctx); }
-.diff .addrow input { font-family:ui-monospace,monospace; font-size:12px; padding:4px 8px; }
-.diff .addrow button { padding:4px 10px; }
-.same { color:var(--muted); font-size:12px; }
-.tag { display:inline-flex; align-items:center; gap:5px; font-size:11px; font-family:ui-monospace,monospace; padding:1px 8px; border-radius:10px; border:1px solid var(--border); white-space:nowrap; color:var(--muted); }
-.tag i { width:8px; height:8px; border-radius:50%; display:inline-block; }
-.split { display:grid; grid-template-columns:1fr 1fr; font-family:ui-monospace,monospace; font-size:13px; border:1px solid var(--border); border-radius:6px; overflow:hidden; }
+main { padding-bottom:140px; transition:margin-right .15s; }
+/* split diff (I2) */
+.split { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); font-family:ui-monospace,monospace; font-size:13px; border:1px solid var(--border); border-radius:6px; overflow:hidden; }
 .split > div { padding:3px 10px; min-height:24px; border-bottom:1px solid var(--border); overflow-wrap:anywhere; }
 .split > div:nth-child(odd) { border-right:1px solid var(--border); }
 .split .h { background:var(--ctx); color:var(--muted); font-family:Roboto,system-ui,sans-serif; font-size:12px; font-weight:500; }
-.split .del { background:var(--del); } .split .add { background:var(--add); } .split .empty-cell { background:repeating-linear-gradient(45deg,var(--ctx),var(--ctx) 4px,transparent 4px,transparent 8px); }
+.split .h.sec { grid-column:1/-1; border-right:0; color:var(--text); }
+.split .del { background:var(--del); color:var(--del-text); } .split .add { background:var(--add); color:var(--add-text); }
+.split .gap { background:repeating-linear-gradient(45deg,var(--ctx),var(--ctx) 4px,transparent 4px,transparent 8px); }
 .split .ctx { color:var(--muted); }
-.blame { font-family:ui-monospace,monospace; font-size:13px; border:1px solid var(--border); border-radius:6px; overflow:hidden; }
-.blame .ln { display:grid; grid-template-columns:4px 1fr auto; align-items:center; min-height:26px; border-bottom:1px solid var(--border); }
-.blame .ln:last-child { border-bottom:0; }
-.blame .ln .bar { align-self:stretch; }
-.blame .ln .t { padding:2px 10px; }
-.blame .ln .who { padding:0 10px; }
-.blame .ln.gone .t { color:var(--muted); text-decoration:line-through; }
-.legend { display:flex; gap:10px; flex-wrap:wrap; }
-.matrix { border-collapse:collapse; width:100%; font-size:13px; }
-.matrix th, .matrix td { border:1px solid var(--border); padding:4px 10px; text-align:center; }
-.matrix th { font-weight:500; color:var(--muted); background:var(--ctx); }
-.matrix td:first-child, .matrix th:first-child { text-align:left; font-family:ui-monospace,monospace; }
-.matrix td.on { color:var(--text); } .matrix td.off { color:var(--muted); }
-.matrix td.addc { background:var(--add); color:var(--add-text); font-weight:600; }
-.matrix td.delc { background:var(--del); color:var(--del-text); font-weight:600; }
-.matrix tr.sec td { background:var(--hover); font-family:Roboto,system-ui,sans-serif; font-weight:500; text-align:left; }
-.overlay-row { display:flex; align-items:center; gap:10px; padding:5px 10px; border-bottom:1px solid var(--border); font-family:ui-monospace,monospace; font-size:13px; }
-.overlay-row:last-child { border-bottom:0; }
-.overlay-row .t { flex:1; }
-.overlay-row.dropped .t { text-decoration:line-through; color:var(--muted); }
-.overlay { border:1px solid var(--border); border-radius:6px; overflow:hidden; }
-.overlay .grp { background:var(--ctx); padding:3px 10px; font-size:12px; color:var(--muted); border-bottom:1px solid var(--border); }
-.seg { display:inline-flex; border:1px solid var(--border); border-radius:16px; overflow:hidden; }
-.seg button { background:none; color:var(--muted); border-radius:0; padding:3px 12px; font-size:12px; }
-.seg button.on { background:var(--accent-bg); color:var(--accent); }
-.warnbox { border-left:4px solid #bf8700; background:var(--card); padding:10px 16px; margin:0 0 16px; border-radius:4px; font-size:13px; }
-.scalar-diff { display:flex; flex-direction:column; gap:2px; font-family:ui-monospace,monospace; font-size:13px; }
-.scalar-diff .o { background:var(--del); color:var(--del-text); padding:1px 8px; border-radius:3px; text-decoration:line-through; }
-.scalar-diff .n { background:var(--add); color:var(--add-text); padding:1px 8px; border-radius:3px; }
-/* expiry */
-.expiry { border-top:1px dashed var(--border); margin-top:12px; padding-top:12px; }
-.chips { display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; }
+.difftool { display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin-bottom:12px; }
+.difftool select { width:auto; }
+.stat { font-family:ui-monospace,monospace; font-size:12px; color:var(--muted); }
+.stat .a { color:var(--add-text); } .stat .d { color:var(--del-text); }
+/* B1 sub-tabs */
+.subtabs { display:flex; gap:4px; border-bottom:1px solid var(--border); margin:-4px 0 16px; }
+.subtabs button { background:none; border:0; border-bottom:3px solid transparent; border-radius:0; color:var(--muted); padding:10px 14px 7px; }
+.subtabs button.on { color:var(--accent); border-bottom-color:var(--accent); }
+.subtabs .n { font-size:11px; background:var(--hover); color:var(--muted); border-radius:10px; padding:1px 7px; margin-left:6px; }
+/* B2 chip + drawer */
+.chip.btn { cursor:pointer; border:1px solid transparent; }
+.chip.btn:hover { border-color:var(--accent); color:var(--accent); }
+#drawer { position:fixed; top:93px; right:0; bottom:0; width:min(560px, 44vw); background:var(--card); border-left:1px solid var(--border); box-shadow:-4px 0 16px rgba(0,0,0,.08); z-index:4; display:flex; flex-direction:column; }
+#drawer header { display:flex; align-items:center; gap:8px; padding:12px 16px; border-bottom:1px solid var(--border); font-weight:500; font-size:16px; }
+#drawer .body { flex:1; overflow:auto; padding:16px; }
+main.withdrawer { margin-right:min(560px, 44vw); }
+main.withdrawer .setting, main.withdrawer .pair { grid-template-columns:1fr; }
+/* B4 modal + compare menu */
+#modal { position:fixed; inset:0; background:rgba(0,0,0,.4); z-index:20; display:flex; align-items:flex-start; justify-content:center; padding:48px 16px; overflow:auto; }
+#modal .box { background:var(--card); border-radius:8px; width:min(900px,100%); box-shadow:0 12px 40px rgba(0,0,0,.3); }
+#modal .box > header { display:flex; align-items:center; padding:16px 24px; border-bottom:1px solid var(--border); font-size:18px; }
+#modal .box > .body { padding:16px 24px 24px; }
+.menuwrap { position:relative; }
+.menu { position:absolute; bottom:44px; right:0; background:var(--card); border:1px solid var(--border); border-radius:6px; box-shadow:0 4px 16px rgba(0,0,0,.15); min-width:280px; padding:6px 0; z-index:5; }
+.menu button { display:block; width:100%; text-align:left; background:none; color:var(--text); font-weight:400; border-radius:0; padding:8px 16px; }
+.menu button:hover { background:var(--hover); }
+.menu .hint { display:block; font-size:12px; }
+#savebar { left:300px; }
+/* B3 inline per card */
+.inlinecmp { padding:16px 24px; border-bottom:1px solid var(--border); background:var(--ctx); }
+/* B5 gutter markers */
+.setting.differs { box-shadow:inset 4px 0 0 var(--accent); }
+.setting .difflink { display:inline-block; margin-top:6px; font-size:12px; font-weight:500; color:var(--accent); cursor:pointer; background:none; padding:0; border:0; }
+.setting .rowdiff { grid-column:1 / -1; }
+.diffsummary { display:flex; align-items:center; gap:12px; padding:10px 16px; margin-bottom:16px; border:1px solid var(--border); border-left:4px solid var(--accent); background:var(--card); border-radius:6px; font-size:13px; }
+/* schedules: pill, runs sentence, quick-add */
+.schedtop { display:flex; align-items:center; gap:8px; margin-bottom:12px; min-height:24px; }
+.schedtop .kind { color:var(--muted); font-size:12px; font-weight:500; }
+.status { margin-left:auto; display:inline-flex; gap:6px; align-items:center; font-size:12px; font-weight:500; padding:2px 10px; border-radius:12px; background:var(--hover); color:var(--muted); white-space:nowrap; }
+.status.live { background:var(--chip); color:var(--chip-text); }
+.status.dead { background:var(--del); color:var(--del-text); }
+.countdown { height:3px; background:var(--hover); border-radius:2px; overflow:hidden; margin:-6px 0 12px; }
+.countdown i { display:block; height:100%; background:var(--chip-text); }
+.schedule.expired > :not(.schedtop) { opacity:.5; }
+.runs { margin-top:12px; padding-top:12px; border-top:1px solid var(--border); }
+.runs .lbl { font-weight:500; margin-bottom:4px; display:block; }
+.sent { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:6px 0; }
+.sent > span { white-space:nowrap; }
+.sent input[type=text], .sent input[type=date], .sent select { width:auto; }
+input[type=date] { font:inherit; padding:7px 10px; border:1px solid var(--border); border-radius:4px; background:var(--card); color:var(--text); }
+input[type=date]:focus { outline:2px solid var(--accent); outline-offset:-1px; border-color:transparent; }
+input[type=date]:disabled, .sent input:disabled { opacity:.5; }
+.w-date { width:150px !important; } .w-time { width:104px !important; }
+.radioline { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:6px 0; min-height:38px; }
+.radioline > input[type=radio] { margin:0 2px 0 0; }
+.chips { display:flex; gap:6px; flex-wrap:wrap; margin:2px 0 6px 24px; }
+.chips.flush { margin-left:0; }
 .chips button { background:var(--hover); color:var(--text); padding:3px 10px; font-size:12px; border-radius:12px; font-weight:400; }
 .chips button:hover { background:var(--accent-bg); color:var(--accent); }
-.status { display:inline-flex; gap:6px; align-items:center; font-size:12px; padding:2px 10px; border-radius:12px; background:var(--hover); color:var(--muted); }
-.status.live { background:var(--chip); color:var(--chip-text); }
-.status.soon { background:#fff4ce; color:#7a5c00; }
-.status.dead { background:var(--del); color:var(--del-text); }
-.schedule.expired { opacity:.55; }
-.tmp { display:grid; grid-template-columns:1fr auto; gap:6px 16px; padding:12px 24px; border-bottom:1px solid var(--border); align-items:center; }
-.tmp .bar { grid-column:1 / -1; height:4px; background:var(--hover); border-radius:2px; overflow:hidden; }
-.tmp .bar i { display:block; height:100%; background:var(--accent); }
-.sentence { display:flex; gap:8px; align-items:center; flex-wrap:wrap; padding:16px 24px; border-bottom:1px solid var(--border); }
-.sentence select, .sentence input { width:auto; }
-.sentence input { width:180px; }
-.timeline { overflow-x:auto; padding:0 24px 16px; }
-.tl { display:grid; font-size:11px; min-width:900px; }
-.tl .day { text-align:center; color:var(--muted); padding:4px 0; border-left:1px solid var(--border); }
-.tl .day.today { color:var(--accent); font-weight:600; }
-.tl .day.wk { background:var(--ctx); }
-.tl .name { padding:6px 8px 6px 0; font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; cursor:pointer; }
-.tl .name.sel { color:var(--accent); font-weight:500; }
-.tl .cell { border-left:1px solid var(--border); border-top:1px solid var(--border); position:relative; cursor:pointer; min-height:30px; }
-.tl .cell:hover { background:var(--hover); }
-.tl .cell.wk { background:var(--ctx); }
-.tl .cell .on { position:absolute; left:3px; right:3px; top:9px; height:12px; border-radius:3px; background:var(--accent); opacity:.8; }
-.tl .cell .on.part { left:auto; width:40%; right:30%; }
-.tl .cell .cut { position:absolute; right:-7px; top:4px; font-size:14px; z-index:1; }
-.tl .cell .past { position:absolute; inset:0; background:repeating-linear-gradient(135deg,transparent,transparent 3px,rgba(128,128,128,.12) 3px,rgba(128,128,128,.12) 6px); pointer-events:none; }
-.tl .nowline { position:absolute; top:0; bottom:0; width:2px; background:var(--err); z-index:2; }
-.sidepanel { padding:16px 24px; border-top:1px solid var(--border); }
+.fielderr { flex-basis:100%; margin:-2px 0 0; }
+.quick { margin:16px 24px 8px; padding:12px 16px; border:1px solid var(--border); border-radius:8px; background:var(--ctx); }
+.quick .lbl { font-weight:500; display:block; margin-bottom:6px; }
+.quick .sent { align-items:flex-start; }
+.quick .sent > * { margin-top:0; }
+.quick .sent > span { line-height:38px; }
+.phrase { display:inline-flex; align-items:center; gap:8px; flex-wrap:nowrap; white-space:nowrap; }
+.quick textarea { min-height:38px; height:38px; width:240px; resize:none; overflow:hidden; padding:7px 10px; line-height:22px; }
+.linkbtn { background:none; border:0; color:var(--accent); padding:0 4px; font-weight:500; line-height:38px; }
+.linkbtn:hover { text-decoration:underline; background:none; }
+.schedgrid.two { grid-template-columns:2fr 1.4fr; }
+.schedgrid.three { grid-template-columns:2fr 1.3fr 1.4fr; }
+.days.inline { margin:0; }
+pre.saved { margin:0 24px 16px; }
 /* switcher */
-#switcher { position:fixed; left:50%; bottom:16px; transform:translateX(-50%); z-index:10; display:flex; align-items:center; gap:4px; background:#111; color:#fff; border-radius:24px; padding:5px; box-shadow:0 6px 24px rgba(0,0,0,.35); font-size:13px; }
+#switcher { position:fixed; left:50%; bottom:76px; transform:translateX(-50%); z-index:30; display:flex; align-items:center; gap:4px; background:#111; color:#fff; border-radius:24px; padding:5px; box-shadow:0 6px 24px rgba(0,0,0,.35); font-size:13px; }
 #switcher button { background:none; color:#fff; padding:6px 12px; border-radius:18px; }
 #switcher button:hover { background:#333; }
-#switcher .lbl { min-width:300px; text-align:center; font-weight:500; }
+#switcher .lbl { min-width:290px; text-align:center; font-weight:500; }
 #switcher .grp { display:flex; gap:2px; border-left:1px solid #444; padding-left:6px; margin-left:4px; }
 #switcher .grp button.on { background:#fff; color:#111; }
-main { padding-bottom:120px; }
-.ro textarea, .ro input { pointer-events:none; }
+@media (max-width:760px) { #drawer { width:100%; top:auto; height:70vh; } main.withdrawer { margin-right:0; } #switcher .lbl { min-width:0; } }
 </style>
 </head>
 <body>
-<div class="protobanner"><b>PROTOTYPE</b> · mock data, nothing is saved. Flip variants with the black bar at the bottom or the ← → keys.</div>
+<div class="protobanner"><b>PROTOTYPE, round 2</b> · mock data, nothing is saved. Flip variants with the black bar or the ← → keys.</div>
 <header class="appbar">
   <div class="brand">
     <svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><path fill="#1a73e8" d="M12 2 4 5v6c0 5 3.4 9.7 8 11 4.6-1.3 8-6 8-11V5l-8-3z"/><path fill="#fff" d="m10.6 15.6-3.2-3.2 1.4-1.4 1.8 1.8 4.6-4.6 1.4 1.4z"/></svg>
@@ -281,523 +271,504 @@ main { padding-bottom:120px; }
     <div class="tree" id="tree"></div>
     <div class="asidefoot">Sub-OUs inherit from their parent. Group settings override OU settings.</div>
   </aside>
-  <main><div class="content" id="view"></div></main>
+  <main id="main"><div class="content" id="view"></div></main>
 </div>
+<div id="drawer" hidden></div>
+<div id="modal" hidden></div>
+<div id="savebar" hidden></div>
 <div id="switcher"></div>
 
 <script>
-// ---------------------------------------------------------------- mock data
-const NOW = Date.now();
-const H = 3600e3, D = 24 * H;
+{
+// ================================================================ time helpers (parseClock/formatClock copied from the dashboard)
+const NOW = Date.now(), MIN = 60e3, H = 60 * MIN, D = 24 * H;
+function parseClock(text) {
+  const s = String(text || '').toLowerCase().replace(/\./g, '').replace(/\s+/g, '');
+  if (s === 'noon') return 720; if (s === 'midnight') return 0;
+  const m = /^(\d{1,2})(?::?(\d{2}))?(a|am|p|pm)?$/.exec(s); if (!m) return null;
+  let h = Number(m[1]); const min = m[2] ? Number(m[2]) : 0; if (min > 59) return null;
+  if (m[3]) { if (h < 1 || h > 12) return null; if (h === 12) h = 0; if (m[3][0] === 'p') h += 12; }
+  else if (h === 24 && min === 0) h = 0; else if (h > 23) return null;
+  return h * 60 + min;
+}
+const formatClock = m => { const h = Math.floor(m / 60) % 24, n = m % 60; return (h % 12 || 12) + ':' + (n < 10 ? '0' : '') + n + (h < 12 ? ' am' : ' pm'); };
+const storedClock = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+const clockOf = ms => { const d = new Date(ms); return d.getHours() * 60 + d.getMinutes(); };
+const dayStart = ms => { const d = new Date(ms); d.setHours(0, 0, 0, 0); return d.getTime(); };
+const addDays = (ms, n) => { const d = new Date(ms); d.setDate(d.getDate() + n); return d.getTime(); };
+const at = (dayMs, minutes) => { const d = new Date(dayMs); d.setHours(Math.floor(minutes / 60), minutes % 60, 0, 0); return d.getTime(); };
+const TODAY = dayStart(NOW);
+const thisYear = new Date(NOW).getFullYear();
+// "Wed, Dec 30" (adds the year when it isn't this year)
+function fmtDay(ms) { const d = new Date(ms); return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', ...(d.getFullYear() !== thisYear ? { year: 'numeric' } : {}) }); }
+const fmtDT = ms => fmtDay(ms) + ', ' + new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+const fmtTime = ms => new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+function dur(ms) { ms = Math.max(0, ms); if (ms < H) return Math.max(1, Math.round(ms / MIN)) + 'm'; if (ms < 2 * D) return Math.floor(ms / H) + 'h ' + Math.round((ms % H) / MIN) + 'm'; return Math.round(ms / D) + ' days'; }
+// Date text field, the same idea as the dashboard's time fields: type loosely, it's rewritten in a standard form on blur.
+// Accepts: today, tomorrow, mon..sun (next one, today included), dec 30, 30 dec, 12/30, 12/30/2027, +3d, +2w, in 3 weeks.
+const MONTHS = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+const WD = ['sun','mon','tue','wed','thu','fri','sat'];
+function parseDay(text) {
+  const s = String(text || '').toLowerCase().trim().replace(/,/g, ' ').replace(/\s+/g, ' ');
+  if (!s) return null;
+  if (s === 'today') return TODAY; if (s === 'tomorrow' || s === 'tmrw') return addDays(TODAY, 1);
+  let m = /^(?:\+|in )(\d+) ?(d|day|days|w|wk|week|weeks)$/.exec(s); if (m) return addDays(TODAY, Number(m[1]) * (m[2][0] === 'w' ? 7 : 1));
+  const words = s.split(' ').filter(w => !WD.includes(w.slice(0, 3)) || s.split(' ').length === 1);
+  const t = words.join(' ');
+  if (s.split(' ').length === 1 && WD.includes(s.slice(0, 3))) { const want = WD.indexOf(s.slice(0, 3)); return addDays(TODAY, (want - new Date(TODAY).getDay() + 7) % 7); }
+  m = /^(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?$/.exec(t); if (m) return mk(Number(m[1]) - 1, Number(m[2]), m[3]);
+  m = /^([a-z]+) (\d{1,2})(?: (\d{4}))?$/.exec(t); if (m && MONTHS.includes(m[1].slice(0, 3))) return mk(MONTHS.indexOf(m[1].slice(0, 3)), Number(m[2]), m[3]);
+  m = /^(\d{1,2}) ([a-z]+)(?: (\d{4}))?$/.exec(t); if (m && MONTHS.includes(m[2].slice(0, 3))) return mk(MONTHS.indexOf(m[2].slice(0, 3)), Number(m[1]), m[3]);
+  return null;
+  function mk(mo, d, y) {
+    let yr = y ? Number(y.length === 2 ? '20' + y : y) : thisYear;
+    let ms = new Date(yr, mo, d).getTime(); if (new Date(ms).getDate() !== d) return null;
+    if (!y && ms < TODAY - 31 * D) ms = new Date(yr + 1, mo, d).getTime(); // "jan 5" in December means next year
+    return ms;
+  }
+}
+
+// ================================================================ mock data
 const OUS = [
-  { path: '/', name: 'Acme Schools', settings: {
-    mode: 'blocklist', allow: [], block: ['games.com', 'roblox.com', 'tiktok.com', 'twitch.tv'], approvedSources: ['classroom.google.com'],
-    approvedSourceScope: 'site', protectEssentials: true, blockEmbeds: false, timezone: 'America/Denver', blockMessage: 'This site is blocked.', schedules: [] } },
-  { path: '/Students', name: 'Students', settings: {
-    mode: 'allowlist', allow: ['classroom.google.com', 'docs.google.com', 'khanacademy.org', 'wikipedia.org', 'youtube.com/edu'], block: ['games.com', 'tiktok.com', 'twitch.tv'],
-    approvedSources: ['classroom.google.com', 'docs.google.com'], approvedSourceScope: 'site', protectEssentials: true, blockEmbeds: true, timezone: 'America/Denver',
-    blockMessage: 'This site is blocked. Ask your teacher.',
+  { path: '/', name: 'Acme Schools', s: { mode: 'blocklist', allow: [], block: ['games.com', 'roblox.com', 'tiktok.com', 'twitch.tv'], approvedSources: ['classroom.google.com'], approvedSourceScope: 'site', protectEssentials: true, blockEmbeds: false, timezone: 'America/Denver', blockMessage: 'This site is blocked.', schedules: [] } },
+  { path: '/Students', name: 'Students', s: { mode: 'allowlist', allow: ['classroom.google.com', 'docs.google.com', 'khanacademy.org', 'wikipedia.org', 'youtube.com/edu'], block: ['games.com', 'tiktok.com', 'twitch.tv'], approvedSources: ['classroom.google.com', 'docs.google.com'], approvedSourceScope: 'site', protectEssentials: true, blockEmbeds: true, timezone: 'America/Denver', blockMessage: 'This site is blocked. Ask your teacher.',
     schedules: [{ name: 'School hours', days: ['mon','tue','wed','thu','fri'], start: '08:00', end: '15:00', mode: 'allowlist', allow: [], block: [] }] } },
-  { path: '/Students/Grade 5', name: 'Grade 5', settings: {
-    mode: 'allowlist', allow: ['classroom.google.com', 'docs.google.com', 'khanacademy.org', 'prodigygame.com', 'typing.com', 'wikipedia.org'], block: ['tiktok.com', 'twitch.tv'],
-    approvedSources: ['classroom.google.com', 'docs.google.com', 'seesaw.me'], approvedSourceScope: 'link', protectEssentials: true, blockEmbeds: true, timezone: 'America/Denver',
-    blockMessage: 'Grade 5: ask Ms. Lee if you need this site.',
+  { path: '/Students/Grade 5', name: 'Grade 5', s: { mode: 'allowlist', allow: ['classroom.google.com', 'docs.google.com', 'khanacademy.org', 'prodigygame.com', 'typing.com', 'wikipedia.org'], block: ['tiktok.com', 'twitch.tv'], approvedSources: ['classroom.google.com', 'docs.google.com', 'seesaw.me'], approvedSourceScope: 'link', protectEssentials: true, blockEmbeds: true, timezone: 'America/Denver', blockMessage: 'Grade 5: ask Ms. Lee if you need this site.',
     schedules: [
       { name: 'School hours', days: ['mon','tue','wed','thu','fri'], start: '08:00', end: '15:00', mode: 'allowlist', allow: [], block: [] },
-      { name: 'Lunch', days: ['mon','tue','wed','thu','fri'], start: '11:45', end: '12:30', mode: '', allow: ['youtube.com'], block: [] }] } },
-  { path: '/Students/Grade 5/Room 12', name: 'Room 12', settings: null },
-  { path: '/Students/Grade 6', name: 'Grade 6', settings: null },
-  { path: '/Staff', name: 'Staff', settings: {
-    mode: 'blocklist', allow: [], block: ['tiktok.com'], approvedSources: ['classroom.google.com'],
-    approvedSourceScope: 'site', protectEssentials: true, blockEmbeds: false, timezone: 'America/Denver', blockMessage: 'This site is blocked.', schedules: [] } },
+      { name: 'Lunch', days: ['mon','tue','wed','thu','fri'], start: '11:45', end: '12:30', mode: '', allow: ['youtube.com'], block: [], until: at(addDays(TODAY, 21), 1439) }] } },
+  { path: '/Students/Grade 5/Room 12', name: 'Room 12', s: null },
+  { path: '/Students/Grade 6', name: 'Grade 6', s: null },
+  { path: '/Staff', name: 'Staff', s: { mode: 'blocklist', allow: [], block: ['tiktok.com'], approvedSources: ['classroom.google.com'], approvedSourceScope: 'site', protectEssentials: true, blockEmbeds: false, timezone: 'America/Denver', blockMessage: 'This site is blocked.', schedules: [] } },
 ];
-const LISTS = [['allow', 'Allowed sites'], ['block', 'Blocked sites'], ['approvedSources', 'Approved sources']];
-const SCALARS = [['mode', 'Mode'], ['approvedSourceScope', 'Approved source scope'], ['protectEssentials', 'Never block Google sign-in'],
-  ['blockEmbeds', 'Filter embedded frames'], ['timezone', 'Time zone'], ['blockMessage', 'Blocked-page message']];
-const SHOW = { mode: v => v === 'allowlist' ? 'Allowlist' : 'Blocklist', approvedSourceScope: v => v === 'link' ? 'Only the linked page' : 'Whole linked site', protectEssentials: v => v ? 'On' : 'Off', blockEmbeds: v => v ? 'On' : 'Off' };
-const show = (k, v) => (SHOW[k] ? SHOW[k](v) : (v === '' || v == null ? '(blank)' : String(v)));
-const LVL_COLORS = ['var(--lvl0)', 'var(--lvl1)', 'var(--lvl2)', 'var(--lvl3)'];
-
-const state = { sel: '/Students/Grade 5', compare: 'parent', hideSame: true, showRemoved: true, foldOpen: {} };
-// Per-URL overlay model for I4 (derived once from Grade 5 vs Students)
-const overlay = {};
-
-// ---------------------------------------------------------------- helpers
-const $ = id => document.getElementById(id);
-const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const ou = p => OUS.find(o => o.path === p);
 const parentPath = p => p === '/' ? null : (p.lastIndexOf('/') === 0 ? '/' : p.slice(0, p.lastIndexOf('/')));
-function ancestors(p) { const out = []; let q = p; while (q) { out.unshift(q); q = parentPath(q); } return out; } // root..self
-function effectiveFrom(p) { let q = p; while (q) { if (ou(q).settings) return q; q = parentPath(q); } return null; }
-const eff = p => ou(effectiveFrom(p)).settings;
-const short = p => p === '/' ? '/ (Acme Schools)' : p;
-function comparePath() {
-  if (state.compare === 'parent') { const pp = parentPath(state.sel); return pp; }
-  return state.compare;
-}
-function ensureLocal() { const o = ou(state.sel); if (!o.settings) o.settings = structuredClone(eff(state.sel)); return o.settings; }
-function listDiff(base, cur) {
-  const all = [...new Set([...base, ...cur])].sort();
-  return all.map(u => ({ u, op: cur.includes(u) && base.includes(u) ? ' ' : cur.includes(u) ? '+' : '-' }));
-}
-function stats(base, cur) {
-  let a = 0, d = 0, s = 0;
-  for (const [k] of LISTS) for (const r of listDiff(base[k], cur[k])) r.op === '+' ? a++ : r.op === '-' ? d++ : 0;
-  for (const [k] of SCALARS) if (base[k] !== cur[k]) s++;
-  return { a, d, s };
-}
-function statHtml(st) { return `<span class="stat"><span class="a">+${st.a}</span> <span class="d">−${st.d}</span> sites · ${st.s} setting${st.s === 1 ? '' : 's'} changed</span>`; }
-function compareSelect() {
-  const anc = ancestors(state.sel).slice(0, -1);
-  const opts = [['parent', `Immediate parent (${short(parentPath(state.sel) || '—')})`]].concat(anc.slice().reverse().slice(1).map(p => [p, short(p)]));
-  return `<label style="display:flex;gap:8px;align-items:center;font-weight:500">Compare with <select id="cmp">${opts.map(([v, l]) => `<option value="${esc(v)}" ${state.compare === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
-}
-function head(extra = '') {
-  const o = ou(state.sel);
-  const chip = o.settings ? '<span class="chip local">Locally applied</span>' : `<span class="chip">Inherited from ${esc(short(effectiveFrom(state.sel)))}</span>`;
-  return `<div class="pagehead"><div><div class="crumb">Settings · ${esc(ancestors(state.sel).map(p => ou(p).name).join(' › '))}</div><h1>${esc(o.name)}</h1></div>${chip}${extra}</div>`;
-}
-function wire(root) {
-  const c = root.querySelector('#cmp'); if (c) c.onchange = () => { state.compare = c.value; render(); };
-}
-function addInput(key, label) {
-  return `<div class="addrow"><input type="text" placeholder="Add to ${esc(label.toLowerCase())}…" data-add="${key}"><button type="button" class="outline" data-addbtn="${key}">Add</button></div>`;
-}
-function wireEdits(root) {
-  root.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { const s = ensureLocal(); const [k, u] = b.dataset.rm.split('|'); s[k] = s[k].filter(x => x !== u); render(); });
-  root.querySelectorAll('[data-readd]').forEach(b => b.onclick = () => { const s = ensureLocal(); const [k, u] = b.dataset.readd.split('|'); s[k] = [...s[k], u]; render(); });
-  root.querySelectorAll('[data-addbtn]').forEach(b => {
-    const k = b.dataset.addbtn, inp = root.querySelector(`[data-add="${k}"]`);
-    const go = () => { const v = inp.value.trim().toLowerCase(); if (!v) return; const s = ensureLocal(); if (!s[k].includes(v)) s[k] = [...s[k], v]; render(); setTimeout(() => { const n = document.querySelector(`[data-add="${k}"]`); n && n.focus(); }); };
-    b.onclick = go; inp.onkeydown = e => { if (e.key === 'Enter') go(); };
-  });
-  root.querySelectorAll('[data-scalar]').forEach(sel => sel.onchange = () => { const s = ensureLocal(); const k = sel.dataset.scalar; s[k] = sel.type === 'checkbox' ? sel.checked : sel.value; render(); });
-}
-function scalarEditor(k, v) {
-  if (k === 'mode') return `<select data-scalar="mode" style="width:auto"><option value="blocklist" ${v === 'blocklist' ? 'selected' : ''}>Blocklist</option><option value="allowlist" ${v === 'allowlist' ? 'selected' : ''}>Allowlist</option></select>`;
-  if (k === 'approvedSourceScope') return `<select data-scalar="approvedSourceScope" style="width:auto"><option value="site" ${v === 'site' ? 'selected' : ''}>Whole linked site</option><option value="link" ${v === 'link' ? 'selected' : ''}>Only the linked page</option></select>`;
-  if (typeof v === 'boolean') return `<label class="opt"><input type="checkbox" data-scalar="${k}" ${v ? 'checked' : ''}><span>${v ? 'On' : 'Off'}</span></label>`;
-  return `<input type="text" data-scalar="${k}" value="${esc(v)}">`;
-}
+const ancestors = p => { const a = []; for (let q = p; q; q = parentPath(q)) a.unshift(q); return a; };
+const sourceOf = p => { for (let q = p; q; q = parentPath(q)) if (ou(q).s) return q; return null; };
+const saved = p => ou(sourceOf(p)).s;
+const label = p => p === '/' ? 'Acme Schools (top level)' : p;
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const $ = id => document.getElementById(id);
 
-// ================================================================ I1: unified diff (git diff)
-function I1() {
-  const cp = comparePath();
-  if (!cp) return head() + `<div class="card pad">The root OU has no parent to compare with. Pick a sub-OU on the left.</div>`;
-  const base = eff(cp), cur = eff(state.sel);
-  let html = head() + `<p class="question"><b>Unified diff, like <code>git diff</code>.</b> Every setting shows only what's different from the OU you compare with. Green lines are added here, red lines are removed here. Hover a line for ×; type below a list to add. Unchanged lines fold away.</p>`;
-  html += `<section class="card"><div class="toolbar">${compareSelect()}<span class="spacer" style="flex:1"></span>${statHtml(stats(base, cur))}
-    <label class="opt" style="margin:0"><input type="checkbox" id="hideSame" ${state.hideSame ? 'checked' : ''}><span>Fold unchanged</span></label></div>`;
-  for (const [k, label] of SCALARS) {
-    const changed = base[k] !== cur[k];
-    if (!changed && state.hideSame) continue;
-    html += `<div class="setting"><div class="name">${label}</div><div>${changed ? `<div class="scalar-diff"><span class="o">− ${esc(show(k, base[k]))}</span><span class="n">+ ${esc(show(k, cur[k]))}</span></div><div style="margin-top:6px">${scalarEditor(k, cur[k])}</div>` : `${scalarEditor(k, cur[k])} <span class="same">same as ${esc(short(cp))}</span>`}</div></div>`;
-  }
-  const hiddenScalars = SCALARS.filter(([k]) => base[k] === cur[k]).length;
-  if (state.hideSame && hiddenScalars) html += `<div class="setting"><div class="name same">${hiddenScalars} more settings</div><div class="same">Same as ${esc(short(cp))}: ${SCALARS.filter(([k]) => base[k] === cur[k]).map(([, l]) => l).join(', ')}</div></div>`;
-  for (const [k, label] of LISTS) {
-    const rows = listDiff(base[k], cur[k]);
-    const a = rows.filter(r => r.op === '+').length, d = rows.filter(r => r.op === '-').length;
-    html += `<div class="setting"><div class="name">${label}<span class="hint stat"><span class="a">+${a}</span> <span class="d">−${d}</span> vs ${esc(short(cp))}</span></div><div><div class="diff"><div class="hunk">@@ ${esc(label)} · ${base[k].length} → ${cur[k].length} @@</div>`;
-    let run = [];
-    const flush = () => {
-      if (!run.length) return;
-      const id = k + run[0].u;
-      if (state.hideSame && run.length > 1 && !state.foldOpen[id]) html += `<div class="fold" data-fold="${esc(id)}">⋯ ${run.length} unchanged lines, click to expand</div>`;
-      else for (const r of run) html += `<div class="ln ctx"><span class="g"> </span><span class="t">${esc(r.u)}</span><button class="x" data-rm="${k}|${esc(r.u)}" title="Remove here">×</button></div>`;
-      run = [];
-    };
-    for (const r of rows) {
-      if (r.op === ' ') { run.push(r); continue; }
-      flush();
-      html += r.op === '+' ? `<div class="ln add"><span class="g">+</span><span class="t">${esc(r.u)}</span><button class="x" data-rm="${k}|${esc(r.u)}" title="Undo add">×</button></div>`
-        : `<div class="ln del"><span class="g">−</span><span class="t">${esc(r.u)}</span><button class="x" data-readd="${k}|${esc(r.u)}" title="Restore">↺</button></div>`;
-    }
-    flush();
-    html += addInput(k, label) + `</div></div></div>`;
-  }
-  html += `</section>` + schedulesDiffCard(base.schedules, cur.schedules, cp);
-  return html;
-}
-function schedulesDiffCard(b, c, cp) {
-  const names = [...new Set([...b.map(s => s.name), ...c.map(s => s.name)])];
-  const desc = s => `${s.days.map(d => d[0].toUpperCase() + d.slice(1, 3)).join(' ')} ${s.start}–${s.end}${s.mode ? ' · ' + s.mode : ''}${s.allow.length ? ' · +' + s.allow.join(', ') : ''}`;
-  let rows = '';
-  for (const n of names) {
-    const x = b.find(s => s.name === n), y = c.find(s => s.name === n);
-    if (x && y && JSON.stringify(x) === JSON.stringify(y)) rows += `<div class="ln ctx"><span class="g"> </span><span class="t">${esc(n)}: ${esc(desc(y))}</span></div>`;
-    else { if (x) rows += `<div class="ln del"><span class="g">−</span><span class="t">${esc(n)}: ${esc(desc(x))}</span></div>`; if (y) rows += `<div class="ln add"><span class="g">+</span><span class="t">${esc(n)}: ${esc(desc(y))}</span></div>`; }
-  }
-  return `<section class="card"><h2>Schedules <span class="hint">vs ${esc(short(cp))}</span></h2><div class="pad"><div class="diff">${rows || '<div class="ln ctx"><span class="t">No schedules</span></div>'}</div></div></section>`;
-}
-
-// ================================================================ I2: split diff (side by side)
-function I2() {
-  const cp = comparePath();
-  if (!cp) return head() + `<div class="card pad">The root OU has no parent to compare with.</div>`;
-  const base = eff(cp), cur = eff(state.sel);
-  let html = head() + `<p class="question"><b>Split diff, like GitHub's side-by-side view.</b> The compared OU on the left, this OU on the right, lined up row by row. Read-only review; you'd edit in the normal form and come here to check.</p>`;
-  html += `<section class="card"><div class="toolbar">${compareSelect()}<span style="flex:1"></span>${statHtml(stats(base, cur))}</div><div class="pad">`;
-  html += `<div class="split"><div class="h">${esc(short(cp))}</div><div class="h">${esc(state.sel)} (this OU)</div>`;
-  for (const [k, label] of SCALARS) {
-    const ch = base[k] !== cur[k];
-    html += `<div class="h" style="grid-column:1/-1;border-right:0">${label}</div>`;
-    html += `<div class="${ch ? 'del' : 'ctx'}">${esc(show(k, base[k]))}</div><div class="${ch ? 'add' : 'ctx'}">${esc(show(k, cur[k]))}</div>`;
-  }
-  for (const [k, label] of LISTS) {
-    html += `<div class="h" style="grid-column:1/-1;border-right:0">${label}</div>`;
-    for (const r of listDiff(base[k], cur[k])) {
-      if (r.op === ' ') html += `<div class="ctx">${esc(r.u)}</div><div class="ctx">${esc(r.u)}</div>`;
-      else if (r.op === '-') html += `<div class="del">− ${esc(r.u)}</div><div class="empty-cell"></div>`;
-      else html += `<div class="empty-cell"></div><div class="add">+ ${esc(r.u)}</div>`;
-    }
-  }
-  html += `</div></div></section>`;
-  return html;
-}
-
-// ================================================================ I3: blame (all ancestors)
-function blameList(key) {
-  // For each URL ever present along the chain, figure out where it was last added and (if gone) where it was removed.
-  const chain = ancestors(state.sel).filter((p, i, a) => ou(p).settings || i === a.length - 1);
-  const levels = chain.map(p => ({ p, s: eff(p) }));
-  const all = [...new Set(levels.flatMap(l => l.s[key]))].sort();
-  return all.map(u => {
-    let addedAt = null, removedAt = null;
-    for (let i = 0; i < levels.length; i++) {
-      const has = levels[i].s[key].includes(u), prev = i ? levels[i - 1].s[key].includes(u) : false;
-      if (has && !prev) { addedAt = levels[i].p; removedAt = null; }
-      if (!has && prev) removedAt = levels[i].p;
-    }
-    return { u, present: levels.at(-1).s[key].includes(u), addedAt, removedAt };
-  });
-}
-function lvlColor(p) { const i = ancestors(p).length - 1; return LVL_COLORS[i % LVL_COLORS.length]; }
-function tag(p, verb) { return `<span class="tag"><i style="background:${lvlColor(p)}"></i>${verb} ${esc(p === state.sel ? 'here' : short(p))}</span>`; }
-function I3() {
-  const chain = ancestors(state.sel);
-  let html = head() + `<p class="question"><b>Blame, like <code>git blame</code>, across all ancestors.</b> Every site and setting is tagged with the OU that set it. Sites removed somewhere along the way stay visible, struck through, tagged with where they were removed. Answers "why does this OU have X?" without picking a comparison.</p>`;
-  html += `<section class="card"><div class="toolbar"><span class="legend">${chain.map(p => `<span class="tag"><i style="background:${lvlColor(p)}"></i>${esc(short(p))}${ou(p).settings ? '' : ' (inherits)'}</span>`).join('<span class="same">›</span>')}</span><span style="flex:1"></span>
-    <label class="opt" style="margin:0"><input type="checkbox" id="showRemoved" ${state.showRemoved ? 'checked' : ''}><span>Show removed</span></label></div>`;
-  for (const [k, label] of SCALARS) {
-    // where was the current value last set?
-    const levels = chain.filter(p => ou(p).settings);
-    let setAt = levels[0], prevVal = null;
-    for (let i = 1; i < levels.length; i++) if (ou(levels[i]).settings[k] !== ou(levels[i - 1]).settings[k]) { setAt = levels[i]; prevVal = ou(levels[i - 1]).settings[k]; }
-    const v = eff(state.sel)[k];
-    html += `<div class="setting"><div class="name">${label}</div><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">${scalarEditor(k, v)} ${tag(setAt, setAt === levels[0] ? 'set at' : 'changed at')}${prevVal !== null ? `<span class="same">was ${esc(show(k, prevVal))}</span>` : ''}</div></div>`;
-  }
-  for (const [k, label] of LISTS) {
-    const rows = blameList(k).filter(r => r.present || state.showRemoved);
-    html += `<div class="setting"><div class="name">${label}</div><div><div class="blame">`;
-    for (const r of rows) {
-      const p = r.present ? r.addedAt : r.removedAt;
-      html += `<div class="ln ${r.present ? '' : 'gone'}"><span class="bar" style="background:${lvlColor(p)}"></span><span class="t">${esc(r.u)}</span><span class="who">${r.present ? tag(r.addedAt, 'added at') : tag(r.removedAt, 'removed at')} ${r.present ? `<button class="text" style="padding:0 6px" data-rm="${k}|${esc(r.u)}">×</button>` : `<button class="text" style="padding:0 6px" data-readd="${k}|${esc(r.u)}">↺</button>`}</span></div>`;
-    }
-    html += `</div><div class="diff" style="border-top:0;border-radius:0 0 6px 6px">${addInput(k, label)}</div></div></div>`;
-  }
-  return html + `</section>`;
-}
-
-// ================================================================ I4: per-URL inheritance (overlay)
-function overlayFor(p) {
-  if (overlay[p]) return overlay[p];
-  const own = ou(p).settings, pp = parentPath(p);
-  const par = pp ? eff(pp) : null;
-  const o = { inherit: {}, lists: {} };
-  for (const [k] of SCALARS) o.inherit[k] = !own || !par || own[k] === par[k];
-  for (const [k] of LISTS) o.lists[k] = { add: own && par ? own[k].filter(u => !par[k].includes(u)) : [], remove: own && par ? par[k].filter(u => !own[k].includes(u)) : [], local: own && !par ? own[k] : null };
-  o.vals = own ? { ...own } : {};
-  return (overlay[p] = o);
-}
-function I4() {
-  const pp = parentPath(state.sel);
-  if (!pp) return head() + `<div class="card pad">The root OU has nothing to inherit. Pick a sub-OU.</div>`;
-  const par = eff(pp), o = overlayFor(state.sel);
-  let html = head() + `<p class="question"><b>Inheritance per setting and per site.</b> This OU stores only its edits: each setting is <i>Inherit</i> or <i>Override</i>, and each list keeps the parent's sites unless you drop one, plus its own additions. A change to the parent flows down automatically.</p>`;
-  html += `<div class="warnbox"><b>The catch:</b> Chrome doesn't merge extension policy, a child OU gets one whole copy. So the dashboard would store the edits somewhere else (script properties), then flatten and re-write every descendant OU whenever any ancestor is saved. If someone edits in the Admin console or a save half-fails, the copies drift. Groups still replace OU settings as a whole.</div>`;
-  html += `<section class="card"><h2>Rules <span class="hint">parent: ${esc(short(pp))}</span></h2>`;
-  for (const [k, label] of SCALARS) {
-    const inh = o.inherit[k];
-    const v = inh ? par[k] : (o.vals[k] ?? par[k]);
-    html += `<div class="setting"><div class="name">${label}<span class="hint"><span class="seg"><button data-inh="${k}|1" class="${inh ? 'on' : ''}">Inherit</button><button data-inh="${k}|0" class="${inh ? '' : 'on'}">Override</button></span></span></div>
-      <div class="${inh ? 'ro' : ''}" style="${inh ? 'opacity:.6' : ''}">${scalarEditor(k, v).replace('data-scalar', 'data-ov')}${inh ? ` <span class="same">from ${esc(short(pp))}</span>` : (v !== par[k] ? ` <span class="same">parent: ${esc(show(k, par[k]))}</span>` : '')}</div></div>`;
-  }
-  for (const [k, label] of LISTS) {
-    const L = o.lists[k];
-    html += `<div class="setting"><div class="name">${label}<span class="hint stat"><span class="a">+${L.add.length}</span> <span class="d">−${L.remove.length}</span> on top of parent</span></div><div><div class="overlay">`;
-    html += `<div class="grp">Inherited from ${esc(short(pp))} (${par[k].length})</div>`;
-    for (const u of par[k]) { const dropped = L.remove.includes(u); html += `<div class="overlay-row ${dropped ? 'dropped' : ''}"><span class="t">${esc(u)}</span><span class="seg"><button data-keep="${k}|${esc(u)}" class="${dropped ? '' : 'on'}">Keep</button><button data-drop="${k}|${esc(u)}" class="${dropped ? 'on' : ''}">Drop here</button></span></div>`; }
-    if (!par[k].length) html += `<div class="overlay-row"><span class="t same">none</span></div>`;
-    html += `<div class="grp">Added here (${L.add.length})</div>`;
-    for (const u of L.add) html += `<div class="overlay-row"><span class="t" style="color:var(--add-text)">+ ${esc(u)}</span><button class="text" style="padding:0 8px" data-unadd="${k}|${esc(u)}">×</button></div>`;
-    html += `<div class="addrow" style="display:flex;gap:6px;padding:6px;background:var(--ctx)"><input type="text" placeholder="Add here…" data-ovadd="${k}" style="font-family:ui-monospace,monospace;font-size:12px;padding:4px 8px"><button class="outline" style="padding:4px 10px" data-ovaddbtn="${k}">Add</button></div>`;
-    html += `</div></div></div>`;
-  }
-  html += `</section><section class="card"><h2>What gets written to ${esc(state.sel)} <span class="hint">(flattened)</span></h2><pre style="margin:16px 24px">${esc(JSON.stringify(flatten(state.sel), null, 2))}</pre></section>`;
-  return html;
-}
-function flatten(p) {
-  const par = eff(parentPath(p)), o = overlayFor(p), out = {};
-  for (const [k] of SCALARS) out[k] = o.inherit[k] ? par[k] : (o.vals[k] ?? par[k]);
-  for (const [k] of LISTS) out[k] = [...par[k].filter(u => !o.lists[k].remove.includes(u)), ...o.lists[k].add];
-  return out;
-}
-function wireI4(root) {
-  const o = overlayFor(state.sel), par = eff(parentPath(state.sel));
-  root.querySelectorAll('[data-inh]').forEach(b => b.onclick = () => { const [k, v] = b.dataset.inh.split('|'); o.inherit[k] = v === '1'; if (!o.inherit[k] && o.vals[k] === undefined) o.vals[k] = par[k]; render(); });
-  root.querySelectorAll('[data-ov]').forEach(i => i.onchange = () => { o.vals[i.dataset.ov] = i.type === 'checkbox' ? i.checked : i.value; render(); });
-  root.querySelectorAll('[data-drop]').forEach(b => b.onclick = () => { const [k, u] = b.dataset.drop.split('|'); if (!o.lists[k].remove.includes(u)) o.lists[k].remove.push(u); render(); });
-  root.querySelectorAll('[data-keep]').forEach(b => b.onclick = () => { const [k, u] = b.dataset.keep.split('|'); o.lists[k].remove = o.lists[k].remove.filter(x => x !== u); render(); });
-  root.querySelectorAll('[data-unadd]').forEach(b => b.onclick = () => { const [k, u] = b.dataset.unadd.split('|'); o.lists[k].add = o.lists[k].add.filter(x => x !== u); render(); });
-  root.querySelectorAll('[data-ovaddbtn]').forEach(b => { const k = b.dataset.ovaddbtn, inp = root.querySelector(`[data-ovadd="${k}"]`); const go = () => { const v = inp.value.trim().toLowerCase(); if (v && !o.lists[k].add.includes(v)) o.lists[k].add.push(v); render(); }; b.onclick = go; inp.onkeydown = e => e.key === 'Enter' && go(); });
-}
-
-// ================================================================ I5: ancestor matrix
-function I5() {
-  const chain = ancestors(state.sel);
-  const cols = chain.map(p => ({ p, s: eff(p), own: !!ou(p).settings }));
-  let html = head() + `<p class="question"><b>The whole chain at once.</b> One column per OU from the root down to this one. A coloured cell is where something changes: <span style="color:var(--add-text)">green ✓</span> added at that level, <span style="color:var(--del-text)">red ✗</span> removed. Plain cells just carry the value down. Good for spotting where a site came from in deep trees; no editing here.</p>`;
-  html += `<section class="card"><div class="tablewrap" style="padding-top:16px"><table class="matrix"><thead><tr><th>Setting / site</th>${cols.map(c => `<th><span class="tag"><i style="background:${lvlColor(c.p)}"></i>${esc(ou(c.p).name)}</span>${c.own ? '' : '<br><span class="same">inherits</span>'}</th>`).join('')}</tr></thead><tbody>`;
-  html += `<tr class="sec"><td colspan="${cols.length + 1}">Settings</td></tr>`;
-  for (const [k, label] of SCALARS) {
-    html += `<tr><td style="font-family:Roboto,system-ui">${label}</td>` + cols.map((c, i) => { const v = c.s[k], ch = i > 0 && v !== cols[i - 1].s[k]; return `<td class="${ch ? 'addc' : 'off'}" title="${esc(show(k, v))}">${esc(show(k, v).length > 22 ? show(k, v).slice(0, 20) + '…' : show(k, v))}</td>`; }).join('') + `</tr>`;
-  }
-  for (const [k, label] of LISTS) {
-    html += `<tr class="sec"><td colspan="${cols.length + 1}">${label}</td></tr>`;
-    const all = [...new Set(cols.flatMap(c => c.s[k]))].sort();
-    for (const u of all) {
-      html += `<tr><td>${esc(u)}</td>` + cols.map((c, i) => {
-        const has = c.s[k].includes(u), prev = i > 0 && cols[i - 1].s[k].includes(u);
-        if (has && (i === 0 || !prev)) return `<td class="${i === 0 ? 'on' : 'addc'}">✓</td>`;
-        if (!has && prev) return `<td class="delc">✗</td>`;
-        return `<td class="${has ? 'on' : 'off'}">${has ? '✓' : '·'}</td>`;
-      }).join('') + `</tr>`;
-    }
-  }
-  return html + `</tbody></table></div></section>`;
-}
-
-// ================================================================ Expiry data
-const DAYS = ['sun','mon','tue','wed','thu','fri','sat'];
-const today0 = new Date(NOW); today0.setHours(0, 0, 0, 0);
-const dayAt = (offsetDays, hh = 23, mm = 59) => { const d = new Date(today0); d.setDate(d.getDate() + offsetDays); d.setHours(hh, mm, 0, 0); return d.getTime(); };
+// Schedules for the S variants (Grade 5), relative to now so every pill state shows up.
+let SID = 1;
 const sched = [
-  { id: 1, name: 'School hours', days: ['mon','tue','wed','thu','fri'], start: '08:00', end: '15:00', mode: 'allowlist', allow: [], block: [], from: null, until: null },
-  { id: 2, name: 'Lunch', days: ['mon','tue','wed','thu','fri'], start: '11:45', end: '12:30', mode: '', allow: ['youtube.com'], block: [], from: null, until: dayAt(21) },
-  { id: 3, name: 'Science fair research', days: ['mon','tue','wed','thu','fri'], start: '09:00', end: '10:00', mode: '', allow: ['nationalgeographic.com'], block: [], from: dayAt(-14, 0, 0), until: dayAt(-2) },
-  { id: 4, name: 'Typing test', days: [], start: '', end: '', mode: '', allow: ['typingclub.com'], block: [], from: NOW - 20 * 60e3, until: NOW + 2 * H + 40 * 60e3 },
-  { id: 5, name: 'Field trip day', days: [], start: '', end: '', mode: 'blocklist', allow: [], block: [], from: dayAt(6, 7, 0), until: dayAt(6, 16, 0) },
+  { id: SID++, name: 'School hours', days: ['mon','tue','wed','thu','fri'], start: '08:00', end: '15:00', mode: 'allowlist', allow: [], block: [], once: false, until: null },
+  { id: SID++, name: 'Lunch', days: ['mon','tue','wed','thu','fri'], start: '11:45', end: '12:30', mode: '', allow: ['youtube.com'], block: [], once: false, until: at(addDays(TODAY, 21), 1439) },
+  { id: SID++, name: 'Science fair research', days: ['mon','tue','wed','thu','fri'], start: '09:00', end: '10:00', mode: '', allow: ['nationalgeographic.com'], block: [], once: false, until: at(addDays(TODAY, -2), 1439) },
+  { id: SID++, name: 'Typing test', once: true, from: Math.floor((NOW - 20 * MIN) / MIN) * MIN, to: Math.floor((NOW + 160 * MIN) / MIN) * MIN, mode: '', allow: ['typingclub.com'], block: [], days: [], start: '', end: '' },
+  { id: SID++, name: 'Field trip day', once: true, from: at(addDays(TODAY, 6), 420), to: at(addDays(TODAY, 6), 960), mode: 'blocklist', allow: [], block: [], days: [], start: '', end: '' },
 ];
-let nextId = 6;
-const exState = { selId: 2 };
-const fmtDate = t => new Date(t).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
-const fmtDT = t => new Date(t).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-function rel(ms) {
-  const a = Math.abs(ms);
-  const s = a < H ? `${Math.round(a / 60e3)} min` : a < 2 * D ? `${Math.floor(a / H)}h ${Math.round((a % H) / 60e3)}m` : `${Math.round(a / D)} days`;
-  return ms >= 0 ? `in ${s}` : `${s} ago`;
-}
-const isOneOff = s => !s.days.length;
-function statusOf(s) {
-  if (s.until && s.until < NOW) return { cls: 'dead', txt: `Expired ${fmtDate(s.until)} · removed on next save` };
-  if (s.from && s.from > NOW) return { cls: '', txt: `Starts ${fmtDT(s.from)} (${rel(s.from - NOW)})` };
-  if (isOneOff(s)) return { cls: 'live', txt: `On now · ends ${rel(s.until - NOW)} (${fmtDT(s.until)})` };
-  if (s.until) return { cls: s.until - NOW < 7 * D ? 'soon' : '', txt: `Ends ${rel(s.until - NOW)} · last day ${fmtDate(s.until)}` };
-  return { cls: '', txt: 'Repeats every week, no end' };
-}
-const toLocalInput = t => { if (!t) return ''; const d = new Date(t); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
-const toDateInput = t => toLocalInput(t).slice(0, 10);
-function schedJson() {
-  const tz = '-07:00';
-  const iso = t => t ? new Date(t - 7 * H).toISOString().slice(0, 16) + tz : undefined;
-  return JSON.stringify(sched.filter(s => !(s.until && s.until < NOW)).map(s => { const o = { name: s.name }; if (s.days.length) Object.assign(o, { days: s.days, start: s.start, end: s.end }); if (s.from) o.from = iso(s.from); if (s.until) o.until = iso(s.until); if (s.mode) o.mode = s.mode; if (s.allow.length) o.allow = s.allow; if (s.block.length) o.block = s.block; return o; }), null, 2);
-}
-const jsonCard = () => `<section class="card"><h2>Saved as <span class="hint">expired entries dropped; extension ignores anything outside from/until</span></h2><pre style="margin:16px 24px">${esc(schedJson())}</pre></section>`;
-function daysHtml(s) { return `<div class="days">${['mon','tue','wed','thu','fri','sat','sun'].map(d => `<label><input type="checkbox" ${s.days.includes(d) ? 'checked' : ''} disabled>${d[0].toUpperCase() + d.slice(1)}</label>`).join('')}</div>`; }
-function schedBody(s) {
-  const extra = `${s.mode ? `Mode: <b>${SHOW.mode(s.mode)}</b>` : 'Mode: no change'}${s.allow.length ? ` · also allow <code>${s.allow.join('</code> <code>')}</code>` : ''}`;
-  if (isOneOff(s)) return `<div class="hint">${extra}</div>`;
-  return `<div class="schedgrid"><div><label>Name</label><input type="text" value="${esc(s.name)}" readonly></div><div><label>Start</label><input type="text" value="${s.start}" readonly></div><div><label>End</label><input type="text" value="${s.end}" readonly></div><div><label>Mode while on</label><input type="text" value="${s.mode ? SHOW.mode(s.mode) : 'No change'}" readonly></div></div>${daysHtml(s)}<div class="hint">${extra}</div>`;
-}
-const presetsUntil = [['1 week', () => dayAt(7)], ['3 weeks', () => dayAt(21)], ['End of month', () => { const d = new Date(today0); d.setMonth(d.getMonth() + 1, 0); d.setHours(23, 59); return d.getTime(); }], ['Winter break (Dec 19)', () => new Date(new Date(NOW).getFullYear(), 11, 19, 23, 59).getTime()]];
-const presetsFor = [['30 min', .5], ['1 hour', 1], ['3 hours', 3], ['Rest of today', null]];
 
-// ================================================================ E1: an "Ends" field on every schedule
-function E1() {
-  let html = exHead() + `<p class="question"><b>Every schedule gets a "Runs" setting.</b> Weekly with no end (today's behaviour), weekly until a date, or just once between two times. One list, one concept: a "next 3 hours" allow is just a one-time schedule.</p>`;
-  html += `<section class="card"><h2>Schedules <span class="spacer"></span><button class="text" data-newonce>+ Allow something for a while</button><button class="text">+ Add schedule</button></h2>`;
-  for (const s of sched) {
-    const st = statusOf(s), kind = isOneOff(s) ? 'once' : s.until ? 'until' : 'forever';
-    html += `<div class="schedule ${st.cls === 'dead' ? 'expired' : ''}"><div style="display:flex;justify-content:space-between;gap:8px;margin-bottom:8px"><b>${esc(s.name)}</b><span class="status ${st.cls}">${st.txt}</span></div>${schedBody(s)}
-      <div class="expiry"><span class="lbl">Runs</span>
-      <label class="opt"><input type="radio" name="k${s.id}" data-kind="${s.id}|forever" ${kind === 'forever' ? 'checked' : ''}><span>Every week, no end</span></label>
-      <label class="opt"><input type="radio" name="k${s.id}" data-kind="${s.id}|until" ${kind === 'until' ? 'checked' : ''}><span>Every week until <input type="date" data-until="${s.id}" value="${toDateInput(s.until)}" style="width:auto;padding:2px 6px" ${kind === 'until' ? '' : 'disabled'}></span></label>
-      ${kind === 'until' ? `<div class="chips" style="margin-left:24px">${presetsUntil.map(([l], i) => `<button data-pu="${s.id}|${i}">${l}</button>`).join('')}</div>` : ''}
-      <label class="opt"><input type="radio" name="k${s.id}" data-kind="${s.id}|once" ${kind === 'once' ? 'checked' : ''}><span>Once, from <input type="datetime-local" data-from="${s.id}" value="${toLocalInput(s.from)}" style="width:auto;padding:2px 6px" ${kind === 'once' ? '' : 'disabled'}> to <input type="datetime-local" data-to="${s.id}" value="${toLocalInput(s.until)}" style="width:auto;padding:2px 6px" ${kind === 'once' ? '' : 'disabled'}></span></label>
-      ${kind === 'once' ? `<div class="chips" style="margin-left:24px">Starting now for: ${presetsFor.map(([l], i) => `<button data-pf="${s.id}|${i}">${l}</button>`).join('')}</div>` : ''}
-      </div></div>`;
-  }
-  return html + `</section>` + jsonCard();
-}
-function setFor(s, hours) { s.from = NOW; s.until = hours == null ? dayAt(0) : NOW + hours * H; }
-function wireE1(root) {
-  const get = id => sched.find(s => s.id === +id);
-  root.querySelectorAll('[data-kind]').forEach(r => r.onchange = () => { const [id, k] = r.dataset.kind.split('|'); const s = get(id);
-    if (k === 'forever') { s.until = null; s.from = null; if (!s.days.length) Object.assign(s, { days: ['mon','tue','wed','thu','fri'], start: '08:00', end: '15:00' }); }
-    if (k === 'until') { s.from = null; s.until = s.until && s.until > NOW ? s.until : dayAt(21); if (!s.days.length) Object.assign(s, { days: ['mon','tue','wed','thu','fri'], start: '08:00', end: '15:00' }); }
-    if (k === 'once') { s.days = []; setFor(s, 3); }
-    render(); });
-  root.querySelectorAll('[data-until]').forEach(i => i.onchange = () => { const s = get(i.dataset.until); const d = new Date(i.value + 'T23:59'); s.until = d.getTime(); render(); });
-  root.querySelectorAll('[data-from]').forEach(i => i.onchange = () => { get(i.dataset.from).from = new Date(i.value).getTime(); render(); });
-  root.querySelectorAll('[data-to]').forEach(i => i.onchange = () => { get(i.dataset.to).until = new Date(i.value).getTime(); render(); });
-  root.querySelectorAll('[data-pu]').forEach(b => b.onclick = () => { const [id, i] = b.dataset.pu.split('|'); get(id).until = presetsUntil[i][1](); render(); });
-  root.querySelectorAll('[data-pf]').forEach(b => b.onclick = () => { const [id, i] = b.dataset.pf.split('|'); setFor(get(id), presetsFor[i][1]); render(); });
-  root.querySelectorAll('[data-newonce]').forEach(b => b.onclick = () => { sched.unshift({ id: nextId++, name: 'New temporary allow', days: [], start: '', end: '', mode: '', allow: ['example.com'], block: [], from: NOW, until: NOW + 3 * H }); render(); });
-}
+// ================================================================ state
+const st = { sel: '/Students/Grade 5', cmp: 'parent', b1tab: 'settings', drawer: false, modal: null, menu: false, cardOpen: {}, rowOpen: {}, allOpen: false };
+const work = {}; // unsaved working copy per OU
+const cur = () => (work[st.sel] ||= structuredClone(saved(st.sel)));
+const dirty = () => work[st.sel] && JSON.stringify(work[st.sel]) !== JSON.stringify(saved(st.sel));
 
-// ================================================================ E2: a separate "Temporary changes" card with a sentence builder
-const e2 = { action: 'allow', site: '', dur: '3', startAt: 'now' };
-function E2() {
-  const temps = sched.filter(isOneOff), weekly = sched.filter(s => !isOneOff(s));
-  let html = exHead() + `<p class="question"><b>Temporary changes are their own thing.</b> A sentence at the top for the common case ("allow pbskids.org for the next 3 hours") with a live countdown. Weekly schedules stay as they are, plus a small "Stop after…" on each.</p>`;
-  html += `<section class="card"><h2>Temporary changes <span class="hint">for this OU, everyone in it</span></h2>
-    <div class="sentence"><select id="e2a"><option value="allow" ${e2.action === 'allow' ? 'selected' : ''}>Allow</option><option value="block" ${e2.action === 'block' ? 'selected' : ''}>Block</option><option value="allowlist" ${e2.action === 'allowlist' ? 'selected' : ''}>Switch to allowlist</option><option value="blocklist" ${e2.action === 'blocklist' ? 'selected' : ''}>Switch to blocklist</option></select>
-      ${e2.action === 'allow' || e2.action === 'block' ? `<input type="text" id="e2s" placeholder="pbskids.org" value="${esc(e2.site)}">` : ''}
-      <span>for</span><select id="e2d">${[['0.5', '30 minutes'], ['1', '1 hour'], ['3', '3 hours'], ['today', 'the rest of today'], ['168', '1 week'], ['504', '3 weeks']].map(([v, l]) => `<option value="${v}" ${e2.dur === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
-      <span>starting</span><select id="e2t"><option value="now">now</option><option value="tomorrow8" ${e2.startAt === 'tomorrow8' ? 'selected' : ''}>tomorrow 8:00 am</option><option value="mon8" ${e2.startAt === 'mon8' ? 'selected' : ''}>next Monday 8:00 am</option></select>
-      <button id="e2go">Add</button></div>`;
-  if (!temps.length) html += `<p class="pad hint" style="margin:0">Nothing temporary right now.</p>`;
-  for (const s of temps) {
-    const st = statusOf(s), total = s.until - s.from, left = Math.max(0, Math.min(1, (s.until - NOW) / total));
-    const what = s.mode ? `Switch to ${SHOW.mode(s.mode).toLowerCase()}` : `${s.allow.length ? 'Allow' : 'Block'} <code>${esc((s.allow.length ? s.allow : s.block).join(', '))}</code>`;
-    html += `<div class="tmp" style="${st.cls === 'dead' ? 'opacity:.5' : ''}"><div><b>${what}</b> <span class="hint">· ${esc(s.name)}</span><br><span class="status ${st.cls}">${st.txt}</span></div>
-      <div class="buttons" style="margin:0">${s.from <= NOW && s.until > NOW ? `<button class="outline" data-ext="${s.id}">+1 hour</button>` : ''}<button class="danger" data-end="${s.id}">${s.from > NOW ? 'Cancel' : 'End now'}</button></div>
-      ${s.from <= NOW ? `<div class="bar"><i style="width:${(left * 100).toFixed(1)}%"></i></div>` : ''}</div>`;
-  }
-  html += `</section><section class="card"><h2>Schedules <span class="spacer"></span><button class="text">+ Add schedule</button></h2>`;
-  for (const s of weekly) {
-    const st = statusOf(s);
-    html += `<div class="schedule ${st.cls === 'dead' ? 'expired' : ''}"><div style="display:flex;justify-content:space-between;gap:8px;margin-bottom:8px"><b>${esc(s.name)}</b><span><span class="status ${st.cls}">${st.txt}</span> <button class="text" data-stopafter="${s.id}">${s.until ? 'Change end' : '⏱ Stop after…'}</button></span></div>${schedBody(s)}
-      ${exState.stopAfter === s.id ? `<div class="expiry"><span class="lbl">Stop this schedule after</span><div class="chips">${presetsUntil.map(([l], i) => `<button data-pu="${s.id}|${i}">${l}</button>`).join('')}<input type="date" data-until="${s.id}" value="${toDateInput(s.until)}" style="width:auto;padding:2px 6px">${s.until ? `<button data-noend="${s.id}">No end</button>` : ''}</div></div>` : ''}</div>`;
-  }
-  return html + `</section>` + jsonCard();
+// ================================================================ split diff (I2)
+const SCAL = [['mode', 'Mode', v => v === 'allowlist' ? 'Allowlist' : 'Blocklist'], ['approvedSourceScope', 'Approved source scope', v => v === 'link' ? 'Only the linked page' : 'Whole linked site'], ['blockMessage', 'Blocked-page message'], ['protectEssentials', 'Never block Google sign-in', v => v ? 'On' : 'Off'], ['blockEmbeds', 'Filter embedded frames', v => v ? 'On' : 'Off'], ['timezone', 'Time zone']];
+const LIST = [['allow', 'Allowed sites'], ['block', 'Blocked sites'], ['approvedSources', 'Approved sources']];
+const CARDS = { rules: ['mode', 'allow', 'block', 'approvedSources', 'approvedSourceScope', 'blockMessage'], safety: ['protectEssentials', 'blockEmbeds'], schedules: ['timezone', 'schedules'] };
+const shown = (k, v) => { const f = SCAL.find(x => x[0] === k); return f && f[2] ? f[2](v) : (v === '' ? '(blank)' : String(v)); };
+const schedDesc = s => `${s.days.map(d => d[0].toUpperCase() + d.slice(1, 3)).join(' ')} ${s.start}–${s.end}${s.mode ? ' · ' + s.mode : ''}${s.allow.length ? ' · allow ' + s.allow.join(', ') : ''}${s.until ? ' · until ' + fmtDay(s.until) : ''}`;
+function keyDiffers(base, c, k) { return JSON.stringify(k === 'schedules' ? base[k] : (Array.isArray(base[k]) ? [...base[k]].sort() : base[k])) !== JSON.stringify(k === 'schedules' ? c[k] : (Array.isArray(c[k]) ? [...c[k]].sort() : c[k])); }
+function counts(base, c, keys) {
+  let a = 0, d = 0, n = 0;
+  for (const k of keys) { if (!keyDiffers(base, c, k)) continue; n++; if (Array.isArray(c[k]) && k !== 'schedules') { a += c[k].filter(u => !base[k].includes(u)).length; d += base[k].filter(u => !c[k].includes(u)).length; } }
+  return { a, d, n };
 }
-function wireE2(root) {
-  const get = id => sched.find(s => s.id === +id);
-  const a = root.querySelector('#e2a'); if (a) a.onchange = () => { e2.action = a.value; render(); };
-  const si = root.querySelector('#e2s'); if (si) si.oninput = () => { e2.site = si.value; };
-  root.querySelector('#e2d').onchange = e => { e2.dur = e.target.value; };
-  root.querySelector('#e2t').onchange = e => { e2.startAt = e.target.value; };
-  root.querySelector('#e2go').onclick = () => {
-    let from = NOW;
-    if (e2.startAt === 'tomorrow8') from = dayAt(1, 8, 0);
-    if (e2.startAt === 'mon8') { const d = new Date(today0); d.setDate(d.getDate() + ((8 - d.getDay()) % 7 || 7)); d.setHours(8); from = d.getTime(); }
-    const until = e2.dur === 'today' ? (() => { const d = new Date(from); d.setHours(23, 59, 0, 0); return d.getTime(); })() : from + parseFloat(e2.dur) * H;
-    const site = (e2.site || 'pbskids.org').trim().toLowerCase();
-    const s = { id: nextId++, name: 'Temporary', days: [], start: '', end: '', mode: '', allow: [], block: [], from, until };
-    if (e2.action === 'allow') s.allow = [site]; else if (e2.action === 'block') s.block = [site]; else s.mode = e2.action;
-    sched.unshift(s); e2.site = ''; render();
-  };
-  root.querySelectorAll('[data-ext]').forEach(b => b.onclick = () => { get(b.dataset.ext).until += H; render(); });
-  root.querySelectorAll('[data-end]').forEach(b => b.onclick = () => { const i = sched.indexOf(get(b.dataset.end)); sched.splice(i, 1); render(); });
-  root.querySelectorAll('[data-stopafter]').forEach(b => b.onclick = () => { exState.stopAfter = exState.stopAfter === +b.dataset.stopafter ? null : +b.dataset.stopafter; render(); });
-  root.querySelectorAll('[data-pu]').forEach(b => b.onclick = () => { const [id, i] = b.dataset.pu.split('|'); get(id).until = presetsUntil[i][1](); render(); });
-  root.querySelectorAll('[data-until]').forEach(i => i.onchange = () => { get(i.dataset.until).until = new Date(i.value + 'T23:59').getTime(); render(); });
-  root.querySelectorAll('[data-noend]').forEach(b => b.onclick = () => { get(b.dataset.noend).until = null; render(); });
+function cmpTarget() {
+  if (st.cmp === 'saved') return { base: saved(st.sel), name: 'Last saved' };
+  const p = st.cmp === 'parent' ? parentPath(st.sel) : st.cmp;
+  return p ? { base: saved(p), name: label(p) } : null;
 }
-
-// ================================================================ E3: calendar timeline
-function E3() {
-  const start = dayAt(-7, 0, 0), N = 35;
-  const days = Array.from({ length: N }, (_, i) => { const d = new Date(start); d.setDate(d.getDate() + i); return d; });
-  let html = exHead() + `<p class="question"><b>See it on a calendar.</b> Five weeks, one row per schedule. Click a day in a row to make that the schedule's last day (✂). Click a day in the top "+ temporary" row to drop in a one-off window. The red line is now; hatched days are past.</p>`;
-  html += `<section class="card"><h2>Schedules <span class="spacer"></span><button class="text" data-tmpnow>+ Allow something for 3 hours, now</button></h2><div class="timeline" style="padding-top:12px"><div class="tl" style="grid-template-columns:180px repeat(${N}, 1fr)"><div></div>`;
-  html += days.map(d => `<div class="day ${d.getTime() === today0.getTime() ? 'today' : ''} ${d.getDay() % 6 === 0 ? 'wk' : ''}">${d.getDate() === 1 || d.getTime() === start ? d.toLocaleDateString(undefined, { month: 'short' }) + ' ' : ''}${d.getDate()}<br>${'SMTWTFS'[d.getDay()]}</div>`).join('');
-  const rows = [{ id: 0, name: '+ temporary (click a day)' }, ...sched];
-  for (const s of rows) {
-    const st = s.id ? statusOf(s) : null;
-    html += `<div class="name ${exState.selId === s.id ? 'sel' : ''}" data-selrow="${s.id}" title="${s.id ? esc(st.txt) : ''}" style="${s.id ? '' : 'color:var(--accent)'}${st && st.cls === 'dead' ? ';opacity:.5' : ''}">${esc(s.name)}</div>`;
-    for (const d of days) {
-      const t0 = d.getTime(), t1 = t0 + D - 1, wk = d.getDay() % 6 === 0;
-      let on = '', cut = '', now = '';
-      if (s.id) {
-        const inRange = (!s.from || s.from <= t1) && (!s.until || s.until >= t0);
-        if (inRange && (isOneOff(s) || s.days.includes(DAYS[d.getDay()]))) {
-          if (isOneOff(s)) { const a = Math.max(s.from, t0), b = Math.min(s.until, t1); const L = Math.min(80, (a - t0) / D * 100), W = Math.max(20, (b - a) / D * 100); on = `<span class="on" style="left:${L.toFixed(0)}%;right:auto;width:${Math.min(W, 100 - L).toFixed(0)}%;background:var(--lvl2)"></span>`; }
-          else on = `<span class="on"></span>`;
-        }
-        if (s.until && s.until >= t0 && s.until <= t1 && !isOneOff(s)) cut = '<span class="cut" title="Last day">✂</span>';
+function cmpSelect() {
+  const pp = parentPath(st.sel), opts = [];
+  if (pp) opts.push(['parent', `Parent: ${label(pp)}`]);
+  ancestors(st.sel).slice(0, -2).reverse().forEach(p => opts.push([p, label(p)]));
+  if (ou(st.sel).s) opts.push(['saved', 'Last saved version (your unsaved changes)']);
+  return `<label style="display:flex;gap:8px;align-items:center;font-weight:500;white-space:nowrap">Compare with <select data-cmp>${opts.map(([v, l]) => `<option value="${esc(v)}" ${st.cmp === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
+}
+function splitHtml(keys, { tool = true, onlyChanged = false } = {}) {
+  const t = cmpTarget();
+  if (!t) return `<p class="hint">The top-level OU has no parent to compare with.</p>`;
+  const base = t.base, c = cur(), cn = counts(base, c, keys);
+  let h = tool ? `<div class="difftool">${cmpSelect()}<span class="stat"><span class="a">+${cn.a}</span> <span class="d">−${cn.d}</span> sites · ${cn.n} setting${cn.n === 1 ? '' : 's'} differ</span></div>` : '';
+  h += `<div class="split"><div class="h">${esc(t.name)}</div><div class="h">${esc(st.sel === '/' ? 'Acme Schools' : ou(st.sel).name)}${dirty() ? ' (unsaved)' : ''}</div>`;
+  for (const k of keys) {
+    if (onlyChanged && !keyDiffers(base, c, k)) continue;
+    const sc = SCAL.find(x => x[0] === k), li = LIST.find(x => x[0] === k);
+    if (sc) { const ch = base[k] !== c[k]; h += `<div class="h sec">${sc[1]}</div><div class="${ch ? 'del' : 'ctx'}">${esc(shown(k, base[k]))}</div><div class="${ch ? 'add' : 'ctx'}">${esc(shown(k, c[k]))}</div>`; }
+    else if (li) {
+      h += `<div class="h sec">${li[1]}</div>`;
+      for (const u of [...new Set([...base[k], ...c[k]])].sort()) {
+        const inB = base[k].includes(u), inC = c[k].includes(u);
+        h += inB && inC ? `<div class="ctx">${esc(u)}</div><div class="ctx">${esc(u)}</div>` : inB ? `<div class="del">− ${esc(u)}</div><div class="gap"></div>` : `<div class="gap"></div><div class="add">+ ${esc(u)}</div>`;
       }
-      if (NOW >= t0 && NOW <= t1) now = `<span class="nowline" style="left:${((NOW - t0) / D * 100).toFixed(1)}%"></span>`;
-      html += `<div class="cell ${wk ? 'wk' : ''}" data-cell="${s.id}|${t0}">${t1 < NOW ? '<span class="past"></span>' : ''}${on}${cut}${now}</div>`;
+      if (!base[k].length && !c[k].length) h += `<div class="ctx">(none)</div><div class="ctx">(none)</div>`;
+    } else if (k === 'schedules') {
+      h += `<div class="h sec">Schedules</div>`;
+      const names = [...new Set([...base.schedules.map(s => s.name), ...c.schedules.map(s => s.name)])];
+      for (const n of names) {
+        const x = base.schedules.find(s => s.name === n), y = c.schedules.find(s => s.name === n), same = x && y && JSON.stringify(x) === JSON.stringify(y);
+        h += `<div class="${same ? 'ctx' : x ? 'del' : 'gap'}">${x ? esc(n + ': ' + schedDesc(x)) : ''}</div><div class="${same ? 'ctx' : y ? 'add' : 'gap'}">${y ? esc(n + ': ' + schedDesc(y)) : ''}</div>`;
+      }
+      if (!names.length) h += `<div class="ctx">(none)</div><div class="ctx">(none)</div>`;
     }
   }
-  html += `</div></div>`;
-  const s = sched.find(x => x.id === exState.selId);
-  if (s) { const st = statusOf(s); html += `<div class="sidepanel"><div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><b>${esc(s.name)}</b><span class="status ${st.cls}">${st.txt}</span><span style="flex:1"></span>${s.until && !isOneOff(s) ? `<button class="outline" data-noend="${s.id}">Remove end date</button>` : ''}<button class="danger" data-del="${s.id}">Delete</button></div>${schedBody(s)}</div>`; }
-  return html + `</section>` + jsonCard();
+  return h + `</div>`;
 }
-function wireE3(root) {
-  const get = id => sched.find(s => s.id === +id);
-  root.querySelectorAll('[data-selrow]').forEach(n => n.onclick = () => { exState.selId = +n.dataset.selrow; render(); });
-  root.querySelectorAll('[data-cell]').forEach(c => c.onclick = () => {
-    const [id, t0] = c.dataset.cell.split('|').map(Number);
-    if (id === 0) { const from = Math.max(NOW, t0 + 8 * H); const s = { id: nextId++, name: 'Temporary allow', days: [], start: '', end: '', mode: '', allow: ['example.com'], block: [], from, until: from + 3 * H }; sched.push(s); exState.selId = s.id; render(); return; }
-    const s = get(id); exState.selId = id;
-    if (isOneOff(s)) { const dur = s.until - s.from; s.from = Math.max(NOW, t0 + 8 * H); s.until = s.from + dur; }
-    else s.until = t0 + D - 60e3;
-    render();
-  });
-  root.querySelectorAll('[data-tmpnow]').forEach(b => b.onclick = () => { const s = { id: nextId++, name: 'Temporary allow', days: [], start: '', end: '', mode: '', allow: ['example.com'], block: [], from: NOW, until: NOW + 3 * H }; sched.push(s); exState.selId = s.id; render(); });
-  root.querySelectorAll('[data-noend]').forEach(b => b.onclick = () => { get(b.dataset.noend).until = null; render(); });
-  root.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { sched.splice(sched.indexOf(get(b.dataset.del)), 1); render(); });
-}
-function exHead() { return `<div class="pagehead"><div><div class="crumb">Settings · Acme Schools › Students › Grade 5</div><h1>Grade 5</h1></div><span class="chip local">Locally applied</span></div>`; }
+const ALLKEYS = [...CARDS.rules, ...CARDS.safety, ...CARDS.schedules];
 
-// ================================================================ switcher, tree, render
+// ================================================================ the real settings form (as it is today), with hooks for each variant
+function head(extra = '') {
+  const o = ou(st.sel);
+  const chip = o.s ? '<span class="chip local">Locally applied</span>' : `<span class="chip">Inherited</span>`;
+  return `<div class="pagehead"><div><div class="crumb">Settings</div><h1>${esc(o.name)}</h1></div>${chip}<span class="chip local">Force-installed</span>${extra}</div>`;
+}
+function settingRow(keys, name, body, opt) {
+  // B5 hook: mark rows that differ from the compare target
+  if (opt.markers) {
+    const t = cmpTarget(), dif = t && keys.some(k => keyDiffers(t.base, cur(), k)), id = keys.join(',');
+    if (dif) return `<div class="setting differs" data-row="${id}"><div class="name">${name}<br><button class="difflink" data-rowtoggle="${id}">${st.rowOpen[id] || st.allOpen ? '▾ Hide difference' : '▸ Differs from ' + esc(t.name)}</button></div><div>${body}</div>${st.rowOpen[id] || st.allOpen ? `<div class="rowdiff">${splitHtml(keys, { tool: false })}</div>` : ''}</div>`;
+  }
+  return `<div class="setting"><div class="name">${name}</div><div>${body}</div></div>`;
+}
+function cardH2(title, key, extra, opt) {
+  const btn = opt.cardButtons ? `<button type="button" class="text" data-cardcmp="${key}">${st.cardOpen[key] ? 'Back to editing' : 'Compare with parent'}</button>` : '';
+  return `<h2>${title} <span class="spacer"></span>${extra}${btn}</h2>`;
+}
+function formHtml(opt = {}) {
+  const c = cur();
+  const radio = (name, v, val, l, hint) => `<label class="opt"><input type="radio" name="${name}" value="${val}" data-f="${name === 'scope' ? 'approvedSourceScope' : name}" ${v === val ? 'checked' : ''}><span>${l}${hint ? `<br><span class="hint">${hint}</span>` : ''}</span></label>`;
+  let h = '';
+  // Rules
+  h += `<section class="card">${cardH2('Rules', 'rules', '<button type="button" class="text">Import Admin console URL lists</button>', opt)}`;
+  if (st.cardOpen.rules && opt.cardButtons) h += `<div class="inlinecmp">${splitHtml(CARDS.rules)}</div>`;
+  else {
+    h += settingRow(['mode'], 'Mode', radio('mode', c.mode, 'blocklist', 'Blocklist', 'Allow everything except the blocked sites') + radio('mode', c.mode, 'allowlist', 'Allowlist', 'Block everything except the allowed sites'), opt);
+    h += settingRow(['allow', 'block'], `Sites<span class="hint">One per line. A domain covers its subdomains. Allowed wins over blocked.</span>`, `<div class="pair"><div><label>Allowed sites</label><textarea data-f="allow">${esc(c.allow.join('\n'))}</textarea></div><div><label>Blocked sites</label><textarea data-f="block">${esc(c.block.join('\n'))}</textarea></div></div>`, opt);
+    h += settingRow(['approvedSources', 'approvedSourceScope'], `Approved sources<span class="hint">Any link opened from these sites is allowed, whatever its domain.</span>`, `<textarea data-f="approvedSources" style="min-height:70px">${esc(c.approvedSources.join('\n'))}</textarea>${radio('scope', c.approvedSourceScope, 'site', 'Keep the whole linked site open in that tab (not its other subdomains)')}${radio('scope', c.approvedSourceScope, 'link', 'Allow only the linked page itself (the site gets 8 seconds to finish loading and settle its URL)')}`, opt);
+    h += settingRow(['blockMessage'], 'Blocked-page message', `<input type="text" data-f="blockMessage" value="${esc(c.blockMessage)}">`, opt);
+  }
+  h += `</section>`;
+  // Safety
+  h += `<section class="card">${cardH2('Safety', 'safety', '', opt)}`;
+  if (st.cardOpen.safety && opt.cardButtons) h += `<div class="inlinecmp">${splitHtml(CARDS.safety)}</div>`;
+  else {
+    h += settingRow(['protectEssentials'], 'Google sign-in', `<label class="opt"><input type="checkbox" data-f="protectEssentials" ${c.protectEssentials ? 'checked' : ''}><span>Never block Google sign-in and account pages<br><span class="hint">Recommended, even when google.com is blocked</span></span></label>`, opt);
+    h += settingRow(['blockEmbeds'], 'Embedded frames', `<label class="opt"><input type="checkbox" data-f="blockEmbeds" ${c.blockEmbeds ? 'checked' : ''}><span>Also filter embedded frames<br><span class="hint">Such as YouTube players inside other sites. Stricter, but can break widgets on allowed sites.</span></span></label>`, opt);
+  }
+  h += `</section>`;
+  // Schedules
+  h += `<section class="card" id="schedCard">${cardH2('Schedules', 'schedules', opt.sched ? '' : '<button type="button" class="text">+ Add schedule</button>', opt)}`;
+  if (st.cardOpen.schedules && opt.cardButtons) h += `<div class="inlinecmp">${splitHtml(CARDS.schedules)}</div>`;
+  else {
+    h += settingRow(['timezone'], `Time zone<span class="hint">Blank uses each device's clock</span>`, `<input type="text" data-f="timezone" value="${esc(c.timezone)}">`, opt);
+    if (opt.sched) h += opt.sched();
+    else {
+      h += `<p class="hint pad" style="margin:0;padding-bottom:0">While a schedule is on, its sites are added to the lists above and it can switch the mode. If several are on, the one lowest in this list decides the mode. An end time earlier than the start runs past midnight.</p><div style="padding-top:16px">`;
+      for (const s of c.schedules) h += `<div class="schedule">${realSchedFields(s)}</div>`;
+      h += `</div>`;
+    }
+  }
+  h += `</section>`;
+  h += `<section class="card"><h2>Installation</h2><div class="setting"><div class="name">Force-install</div><div><label class="opt"><input type="checkbox"><span>Also set the extension to force-install here when saving</span></label></div></div></section>`;
+  h += `<section class="card"><h2>Advanced</h2><div class="setting"><div class="name">Stored settings<span class="hint">Exactly what Save writes</span></div><div class="buttons" style="margin:0"><button type="button" class="outline">Show JSON</button>${opt.advancedCompare ? `<button type="button" class="outline" data-openmodal="parent">Compare with another OU…</button>` : ''}</div></div>
+    <div class="setting"><div class="name">Remove settings<span class="hint">Deletes this OU's own settings so it inherits from its parent again</span></div><div><button type="button" class="outline" style="color:var(--err)">Inherit</button></div></div></section>`;
+  return h;
+}
+const DAYLIST = [['mon','Mon'],['tue','Tue'],['wed','Wed'],['thu','Thu'],['fri','Fri'],['sat','Sat'],['sun','Sun']];
+function daysHtml(s, extraCls = '') { return `<div class="days ${extraCls}">${DAYLIST.map(([k, l]) => `<label><input type="checkbox" data-day="${k}" ${s.days.includes(k) ? 'checked' : ''}>${l}</label>`).join('')}</div>`; }
+function modeSel(s) { return `<select data-sk="mode"><option value="">No change</option><option value="allowlist" ${s.mode === 'allowlist' ? 'selected' : ''}>Allowlist</option><option value="blocklist" ${s.mode === 'blocklist' ? 'selected' : ''}>Blocklist</option></select>`; }
+const timeIn = (k, v, cls = '') => `<input type="text" class="${cls}" data-time="${k}" value="${v === '' || v == null ? '' : esc(formatClock(parseClock(v)))}" placeholder="8:00 am" autocomplete="off">`;
+function realSchedFields(s) {
+  return `<div class="schedgrid"><div><label>Name</label><input type="text" value="${esc(s.name)}"></div><div><label>Start</label>${timeIn('start', s.start)}</div><div><label>End</label>${timeIn('end', s.end)}</div><div><label>Mode while on</label>${modeSel(s)}</div></div>${daysHtml(s)}
+    <div class="pair"><div><label>Also allow</label><textarea style="min-height:70px">${esc(s.allow.join('\n'))}</textarea></div><div><label>Also block</label><textarea style="min-height:70px">${esc(s.block.join('\n'))}</textarea></div></div>
+    <div class="buttons"><button type="button" class="danger">Remove schedule</button></div>`;
+}
+
+// ================================================================ B variants: where the compare button lives
+const Q = t => `<p class="question">${t}</p>`;
+const B = {
+  B1: () => {
+    const t = cmpTarget(), cn = t ? counts(t.base, cur(), ALLKEYS) : { n: 0 };
+    let h = Q(`<b>B1 · A "Compare" tab under the OU name.</b> Settings and Compare are two tabs of the same page, like Admin console sub-pages. The tab carries a count of differences, so you can see there's something to look at before you click. Compare takes the whole width.`) + head();
+    h += `<div class="subtabs"><button data-b1="settings" class="${st.b1tab === 'settings' ? 'on' : ''}">Settings</button>${parentPath(st.sel) ? `<button data-b1="compare" class="${st.b1tab === 'compare' ? 'on' : ''}">Compare with parent<span class="n">${cn.n}</span></button>` : ''}</div>`;
+    h += st.b1tab === 'compare' && parentPath(st.sel) ? `<section class="card pad">${splitHtml(ALLKEYS)}</section>` : formHtml();
+    return h;
+  },
+  B2: () => {
+    const t = cmpTarget(), cn = t ? counts(t.base, cur(), ALLKEYS) : null;
+    const extra = parentPath(st.sel) ? `<span class="chip btn" data-drawer title="Show side by side">${cn.n ? `${cn.n} differences from parent` : 'Same as parent'} ⇆</span>` : '';
+    return Q(`<b>B2 · The status chip is the button; the diff opens in a side panel.</b> Next to "Locally applied", a chip says how many settings differ from the parent. Click it and the side-by-side view slides in on the right while the form stays usable, and it updates as you type. Try editing a list with it open.`) + head(extra) + formHtml();
+  },
+  B3: () => Q(`<b>B3 · A "Compare with parent" button on each card</b>, next to the card's other actions (like "Import Admin console URL lists"). It swaps that card's fields for a side-by-side of just those settings, so you only see the part you're working on. Click it on Rules.`) + head() + formHtml({ cardButtons: true }),
+  B4: () => Q(`<b>B4 · In the save bar (and Advanced).</b> Make any edit: the save bar gets a <b>Compare ▴</b> menu next to Save, offering "your unsaved changes" (review before you save, like <code>git diff</code> before a commit) or "with parent". It opens a dialog. With no unsaved changes, it's under <b>Advanced → Compare with another OU…</b>.`) + head() + formHtml({ advancedCompare: true }),
+  B5: () => {
+    const t = cmpTarget(), cn = t ? counts(t.base, cur(), ALLKEYS) : { n: 0 };
+    const sum = t ? `<div class="diffsummary"><span><b>${cn.n}</b> settings differ from <b>${esc(t.name)}</b>. They have a blue edge.</span><span style="flex:1"></span>${cmpSelect()}<button class="outline" data-allopen>${st.allOpen ? 'Hide all differences' : 'Show all side by side'}</button></div>` : '';
+    return Q(`<b>B5 · No single button: marks in the margin.</b> Rows that differ from the parent get a blue left edge (like changed lines in a code editor) and a "▸ Differs from…" link that opens the side-by-side for just that row. A summary bar at the top opens them all.`) + head() + sum + formHtml({ markers: true });
+  },
+};
+
+// ================================================================ S variants: schedules with expiry
+function schedStatus(s) {
+  if (s.once) {
+    if (s.to <= NOW) return { cls: 'dead', txt: `Off now · ended ${fmtDT(s.to)} · removed when you save` };
+    if (s.from > NOW) return { cls: '', txt: `Off now · starts in ${dur(s.from - NOW)} (${fmtDT(s.from)})` };
+    return { cls: 'live', txt: `On now · ends in ${dur(s.to - NOW)} (${fmtDT(s.to)})`, frac: (s.to - NOW) / (s.to - s.from) };
+  }
+  if (s.until && s.until < NOW) return { cls: 'dead', txt: `Off now · ended ${fmtDay(s.until)} · removed when you save` };
+  const a = parseClock(s.start), b = parseClock(s.end);
+  if (a == null || b == null || !s.days.length) return { cls: '', txt: 'Off now · set days and times' };
+  let onEnd = null, next = null;
+  for (let i = -1; i <= 14; i++) {
+    const day = addDays(TODAY, i); if (!s.days.includes(WD[new Date(day).getDay()])) continue;
+    const st0 = at(day, a), en = b > a ? at(day, b) : at(addDays(day, 1), b); // same start and end = all day (24h)
+    if (s.until && st0 > s.until) continue;
+    if (st0 <= NOW && NOW < en) onEnd = en;
+    if (st0 > NOW && next == null) next = st0;
+  }
+  const tail = s.until ? ` · last day ${fmtDay(s.until)}` : ' · repeats weekly';
+  if (onEnd) return { cls: 'live', txt: `On now · ends in ${dur(onEnd - NOW)} (${fmtTime(onEnd)})${tail}` };
+  if (!next) return { cls: '', txt: `Off now · no more runs before its last day (${fmtDay(s.until)})` };
+  return { cls: '', txt: `Off now · next on ${fmtDT(next)}${tail}` };
+}
+function pillHtml(s) {
+  const p = schedStatus(s);
+  return `<span class="status ${p.cls}" data-pill="${s.id}">${esc(p.txt)}</span>`;
+}
+// date field: S1 = text that's parsed like the time fields; S2 = the browser's date picker, styled like the other inputs
+const dateIn = (variant, key, ms, dis = false) => variant === 'S1'
+  ? `<input type="text" class="w-date" data-date="${key}" value="${ms ? esc(fmtDay(ms)) : ''}" placeholder="Wed, Dec 30" autocomplete="off" ${dis ? 'disabled' : ''}>`
+  : `<input type="date" class="w-date" data-date="${key}" value="${ms ? isoDay(ms) : ''}" ${dis ? 'disabled' : ''}>`;
+const isoDay = ms => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const tIn = (key, ms, dis = false) => `<input type="text" class="w-time" data-time="${key}" value="${ms != null ? esc(formatClock(clockOf(ms))) : ''}" placeholder="3:00 pm" autocomplete="off" ${dis ? 'disabled' : ''}>`;
+const UNTIL_PRESETS = [['1 week', () => at(addDays(TODAY, 7), 1439)], ['3 weeks', () => at(addDays(TODAY, 21), 1439)], ['End of month', () => { const d = new Date(TODAY); d.setMonth(d.getMonth() + 1, 0); return at(d.getTime(), 1439); }]];
+const FOR_PRESETS = [['1 hour', 1], ['3 hours', 3], ['Rest of today', 'today']];
+
+// quick-add sentence (from E2): action, sites (grows with Enter), duration, start (now, or expand to a date and time)
+const qa = { action: 'allow', sites: '', dur: '3', startNow: true, from: null, untilDay: null, untilMin: null };
+function quickHtml(v) {
+  const sites = qa.action === 'allow' || qa.action === 'block';
+  let h = `<div class="quick"><span class="lbl">Temporary change</span><div class="sent">
+    <select data-qa="action"><option value="allow" ${qa.action === 'allow' ? 'selected' : ''}>Allow</option><option value="block" ${qa.action === 'block' ? 'selected' : ''}>Block</option><option value="allowlist" ${qa.action === 'allowlist' ? 'selected' : ''}>Switch to allowlist</option><option value="blocklist" ${qa.action === 'blocklist' ? 'selected' : ''}>Switch to blocklist</option></select>
+    ${sites ? `<textarea data-qa="sites" rows="1" placeholder="pbskids.org" title="Press Enter to add another site">${esc(qa.sites)}</textarea>` : ''}`;
+  if (qa.dur === 'until') h += `<span class="phrase"><span>until</span>${dateIn(v, 'qa-untilDay', qa.untilDay)}<span>at</span>${tIn('qa-untilMin', qa.untilMin != null ? at(TODAY, qa.untilMin) : null)}<button class="linkbtn" data-qadur="3" title="Back to a length of time">× use a length</button></span>`;
+  else h += `<span>for</span><select data-qa="dur">${[['0.5', '30 minutes'], ['1', '1 hour'], ['3', '3 hours'], ['today', 'the rest of the day'], ['168', '1 week'], ['504', '3 weeks'], ['until', 'until a date and time…']].map(([x, l]) => `<option value="${x}" ${qa.dur === x ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+  if (qa.startNow) h += `<span class="phrase"><span>starting now</span><button class="linkbtn" data-qastart="later">change start</button></span>`;
+  else h += `<span class="phrase"><span>starting</span>${dateIn(v, 'qa-fromDay', qa.from)}<span>at</span>${tIn('qa-fromMin', qa.from)}<button class="linkbtn" data-qastart="now" title="Start now instead">× start now</button></span>`;
+  h += `<button type="button" data-qaadd style="margin-left:auto">Add</button></div><span class="fielderr" id="qaerr" hidden></span></div>`;
+  return h;
+}
+function quickAdd() {
+  const err = $('qaerr');
+  const sites = qa.sites.split('\n').map(x => x.trim().toLowerCase()).filter(Boolean);
+  if ((qa.action === 'allow' || qa.action === 'block') && !sites.length) { err.textContent = 'Type at least one site.'; err.hidden = false; return; }
+  const from = qa.startNow ? Math.floor(NOW / MIN) * MIN : qa.from;
+  if (!from) { err.textContent = 'Pick a start date and time.'; err.hidden = false; return; }
+  let to;
+  if (qa.dur === 'until') { if (qa.untilDay == null || qa.untilMin == null) { err.textContent = 'Pick an end date and time.'; err.hidden = false; return; } to = at(qa.untilDay, qa.untilMin); }
+  else if (qa.dur === 'today') to = at(dayStart(from), 1439); else to = from + Number(qa.dur) * H;
+  if (to <= from) { err.textContent = 'The end has to be after the start.'; err.hidden = false; return; }
+  const name = qa.action === 'allow' || qa.action === 'block' ? `${qa.action === 'allow' ? 'Allow' : 'Block'} ${sites[0]}${sites.length > 1 ? ` +${sites.length - 1}` : ''}` : qa.action === 'allowlist' ? 'Allowlist only' : 'Blocklist only';
+  sched.unshift({ id: SID++, name, once: true, from, to, mode: qa.action === 'allowlist' || qa.action === 'blocklist' ? qa.action : '', allow: qa.action === 'allow' ? sites : [], block: qa.action === 'block' ? sites : [], days: [], start: '', end: '' });
+  Object.assign(qa, { sites: '', dur: '3', startNow: true, from: null, untilDay: null, untilMin: null });
+  render();
+}
+function savedJson() {
+  return JSON.stringify(sched.filter(s => !(s.once ? s.to <= NOW : s.until && s.until < NOW)).map(s => {
+    const o = { name: s.name };
+    if (s.once) { o.from = isoLocal(s.from); o.until = isoLocal(s.to); } else { Object.assign(o, { days: s.days, start: s.start, end: s.end }); if (s.until) o.until = isoLocal(s.until); }
+    if (s.mode) o.mode = s.mode; if (s.allow.length) o.allow = s.allow; if (s.block.length) o.block = s.block; return o;
+  }), null, 2);
+}
+const isoLocal = ms => isoDay(ms) + 'T' + storedClock(clockOf(ms));
+const pairHtml = s => `<div class="pair"><div><label>Also allow</label><textarea data-sk="allow" style="min-height:70px">${esc(s.allow.join('\n'))}</textarea></div><div><label>Also block</label><textarea data-sk="block" style="min-height:70px">${esc(s.block.join('\n'))}</textarea></div></div>`;
+const cd = s => { const p = schedStatus(s); return p.frac != null ? `<div class="countdown"><i style="width:${(p.frac * 100).toFixed(1)}%"></i></div>` : ''; };
+const expired = s => s.once ? s.to <= NOW : s.until && s.until < NOW;
+
+function S1sched() {
+  let h = quickHtml('S1') + `<p class="hint pad" style="margin:0;padding-top:4px;padding-bottom:0">Temporary changes are added below as one-time schedules. Anything that has ended is removed the next time you save.</p><div style="padding-top:16px">`;
+  for (const s of sched) {
+    const kind = s.once ? 'once' : s.until ? 'until' : 'forever';
+    h += `<div class="schedule ${expired(s) ? 'expired' : ''}" data-sid="${s.id}"><div class="schedtop"><span class="kind">${s.once ? 'One time' : 'Weekly'}</span>${pillHtml(s)}</div>${cd(s)}`;
+    if (s.once) h += `<div class="schedgrid two"><div><label>Name</label><input type="text" data-sk="name" value="${esc(s.name)}"></div><div><label>Mode while on</label>${modeSel(s)}</div></div>`;
+    else h += `<div class="schedgrid"><div><label>Name</label><input type="text" data-sk="name" value="${esc(s.name)}"></div><div><label>Start</label>${timeIn('start', s.start)}<span class="fielderr" hidden></span></div><div><label>End</label>${timeIn('end', s.end)}<span class="fielderr" hidden></span></div><div><label>Mode while on</label>${modeSel(s)}</div></div>${daysHtml(s)}`;
+    h += pairHtml(s);
+    h += `<div class="runs"><span class="lbl">Runs</span>
+      <label class="radioline"><input type="radio" name="r${s.id}" data-kind="forever" ${kind === 'forever' ? 'checked' : ''}>Every week, with no end</label>
+      <div class="radioline"><input type="radio" name="r${s.id}" data-kind="until" id="u${s.id}" ${kind === 'until' ? 'checked' : ''}><label for="u${s.id}">Every week, and the last day is</label>${dateIn('S1', 'until', s.until, kind !== 'until')}<span class="fielderr" hidden></span></div>
+      ${kind === 'until' ? `<div class="chips">${UNTIL_PRESETS.map(([l], i) => `<button data-up="${i}">${l} from today</button>`).join('')}</div>` : ''}
+      <div class="radioline"><input type="radio" name="r${s.id}" data-kind="once" id="o${s.id}" ${kind === 'once' ? 'checked' : ''}><label for="o${s.id}">One time, from</label>${dateIn('S1', 'fromDay', s.once ? s.from : null, kind !== 'once')}<span>at</span>${tIn('fromMin', s.once ? s.from : null, kind !== 'once')}<span>to</span>${dateIn('S1', 'toDay', s.once ? s.to : null, kind !== 'once')}<span>at</span>${tIn('toMin', s.once ? s.to : null, kind !== 'once')}<span class="fielderr" hidden></span></div>
+      ${kind === 'once' ? `<div class="chips">Starting now, for: ${FOR_PRESETS.map(([l], i) => `<button data-fp="${i}">${l}</button>`).join('')}</div>` : ''}
+    </div><div class="buttons"><button type="button" class="danger" data-del>Remove schedule</button></div></div>`;
+  }
+  return h + `</div><div class="cardfoot"><button type="button" class="text" data-addsched>+ Add schedule</button></div><pre class="saved"><b>Saved as (prototype)</b>\n${esc(savedJson())}</pre>`;
+}
+function S2sched() {
+  let h = quickHtml('S2') + `<div style="padding-top:8px">`;
+  for (const s of sched) {
+    h += `<div class="schedule ${expired(s) ? 'expired' : ''}" data-sid="${s.id}"><div class="schedtop"><span class="kind">${s.once ? 'One time' : 'Weekly'}</span>${pillHtml(s)}</div>${cd(s)}
+      <div class="schedgrid three"><div><label>Name</label><input type="text" data-sk="name" value="${esc(s.name)}"></div><div><label>Runs</label><select data-runs><option value="weekly" ${s.once ? '' : 'selected'}>Every week</option><option value="once" ${s.once ? 'selected' : ''}>One time</option></select></div><div><label>Mode while on</label>${modeSel(s)}</div></div>`;
+    if (s.once) h += `<div class="sent" style="margin-top:12px"><span>From</span>${dateIn('S2', 'fromDay', s.from)}<span>at</span>${tIn('fromMin', s.from)}<span>to</span>${dateIn('S2', 'toDay', s.to)}<span>at</span>${tIn('toMin', s.to)}<span class="fielderr" hidden></span></div><div class="chips flush">Starting now, for: ${FOR_PRESETS.map(([l], i) => `<button data-fp="${i}">${l}</button>`).join('')}</div>`;
+    else h += `<div class="sent" style="margin-top:12px"><span>On</span>${daysHtml(s, 'inline')}</div><div class="sent"><span>from</span>${timeIn('start', s.start, 'w-time')}<span>to</span>${timeIn('end', s.end, 'w-time')}<span>, ending</span><select data-ending><option value="never" ${s.until ? '' : 'selected'}>never</option><option value="date" ${s.until ? 'selected' : ''}>after the day</option></select>${s.until ? dateIn('S2', 'until', s.until) : ''}<span class="fielderr" hidden></span></div>${s.until ? `<div class="chips flush">${UNTIL_PRESETS.map(([l], i) => `<button data-up="${i}">${l} from today</button>`).join('')}</div>` : ''}`;
+    h += `<div style="margin-top:12px">${pairHtml(s)}</div><div class="buttons"><button type="button" class="danger" data-del>Remove schedule</button></div></div>`;
+  }
+  return h + `</div><div class="cardfoot"><button type="button" class="text" data-addsched>+ Add schedule</button></div><pre class="saved"><b>Saved as (prototype)</b>\n${esc(savedJson())}</pre>`;
+}
+const S = {
+  S1: () => Q(`<b>S1 · E1's "Runs" choice, restyled.</b> Same input boxes as the rest of the form. Dates are typed like the time fields: try <code>fri</code>, <code>dec 30</code>, <code>12/30</code>, <code>tomorrow</code> or <code>+3w</code>, and it rewrites them as "Wed, Dec 30" when you leave the box. "One time" hides the days and start/end, which don't apply. E2's sentence sits on top for quick temporary changes: Enter in the site box adds a line, and "change start" grows the sentence.`) + head() + formHtml({ sched: S1sched }),
+  S2: () => Q(`<b>S2 · The whole schedule reads as a sentence.</b> "Runs" is a dropdown next to the name. Weekly: <i>On [days] from [8:00 am] to [3:00 pm], ending [never / after the day] [date]</i>. One time: <i>From [date] at [time] to [date] at [time]</i>. Dates use the browser's date picker, styled like the other boxes, to compare against S1's typed dates. Same quick sentence on top.`) + head() + formHtml({ sched: S2sched }),
+};
+
+// ================================================================ switcher, tree, render, events
 const VARIANTS = [
-  ['I1', 'Unified diff (git diff)', I1, w => wireEdits(w)],
-  ['I2', 'Split diff (side by side)', I2, () => {}],
-  ['I3', 'Blame: who set each line, all ancestors', I3, w => { wireEdits(w); const c = w.querySelector('#showRemoved'); if (c) c.onchange = () => { state.showRemoved = c.checked; render(); }; }],
-  ['I4', 'Per-setting & per-URL inheritance', I4, wireI4],
-  ['I5', 'Ancestor matrix', I5, () => {}],
-  ['E1', '"Runs" option on every schedule', E1, wireE1],
-  ['E2', 'Temporary-changes card + countdown', E2, wireE2],
-  ['E3', 'Calendar timeline', E3, wireE3],
+  ['B1', 'Compare tab under the OU name', 'B'], ['B2', 'Chip opens a side panel', 'B'], ['B3', 'Button on each card', 'B'], ['B4', 'Save bar menu + Advanced', 'B'], ['B5', 'Margin marks on rows that differ', 'B'],
+  ['S1', 'Runs radios, typed dates', 'S'], ['S2', 'Schedule as a sentence, date picker', 'S'],
 ];
-function current() { let v = 'I1'; try { v = new URLSearchParams(location.search).get('variant') || 'I1'; } catch (e) {} return VARIANTS.find(x => x[0] === v) ? v : 'I1'; }
-let cur = current();
-function go(v) { cur = v; try { const u = new URL(location.href); u.searchParams.set('variant', v); history.replaceState(null, '', u); } catch (e) {} render(); $('view').parentElement.scrollTop = 0; }
-function step(dir) { const i = VARIANTS.findIndex(x => x[0] === cur); go(VARIANTS[(i + dir + VARIANTS.length) % VARIANTS.length][0]); }
+let V = (() => { let v = 'B1'; try { v = new URLSearchParams(location.search).get('variant') || location.hash.slice(1) || 'B1'; } catch (e) {} return VARIANTS.some(x => x[0] === v) ? v : 'B1'; })();
+function go(v) { V = v; st.drawer = false; st.modal = null; st.menu = false; try { const u = new URL(location.href); u.searchParams.set('variant', v); history.replaceState(null, '', u); } catch (e) {} render(); if (v[0] === 'S') setTimeout(() => $('schedCard').scrollIntoView({ block: 'start' }), 0); else $('main').scrollTop = 0; }
+function stepV(d) { const i = VARIANTS.findIndex(x => x[0] === V); go(VARIANTS[(i + d + VARIANTS.length) % VARIANTS.length][0]); }
 function renderSwitcher() {
-  const v = VARIANTS.find(x => x[0] === cur);
-  $('switcher').innerHTML = `<button id="prev" title="Previous (←)">←</button><span class="lbl">${v[0]} · ${esc(v[1])}</span><button id="next" title="Next (→)">→</button>
-    <span class="grp"><button data-jump="I1" class="${cur[0] === 'I' ? 'on' : ''}">Inheritance</button><button data-jump="E1" class="${cur[0] === 'E' ? 'on' : ''}">Expiry</button></span>`;
-  $('prev').onclick = () => step(-1); $('next').onclick = () => step(1);
-  $('switcher').querySelectorAll('[data-jump]').forEach(b => b.onclick = () => go(b.dataset.jump));
+  const v = VARIANTS.find(x => x[0] === V);
+  $('switcher').innerHTML = `<button data-sw="-1" title="Previous (←)">←</button><span class="lbl">${v[0]} · ${esc(v[1])}</span><button data-sw="1" title="Next (→)">→</button><span class="grp"><button data-jump="B1" class="${v[2] === 'B' ? 'on' : ''}">Compare button</button><button data-jump="S1" class="${v[2] === 'S' ? 'on' : ''}">Schedules</button></span>`;
 }
 function renderTree() {
-  $('tree').innerHTML = OUS.map(o => {
-    const depth = ancestors(o.path).length - 1;
-    return `<div class="node ${o.path === state.sel ? 'selected' : ''}" data-path="${esc(o.path)}" style="padding-left:${depth * 18}px"><span class="twisty">${depth < 2 ? '▾' : ''}</span><span class="label">${esc(o.name)}</span><span class="sub">${o.settings ? 'Locally applied' : 'Inherited'}</span></div>`;
-  }).join('');
-  $('tree').querySelectorAll('.node').forEach(n => n.onclick = () => { state.sel = n.dataset.path; state.compare = 'parent'; if (cur[0] === 'E') go('I1'); else render(); });
+  $('tree').innerHTML = OUS.map(o => { const dp = ancestors(o.path).length - 1; return `<div class="node ${o.path === st.sel ? 'selected' : ''}" data-path="${esc(o.path)}" style="padding-left:${dp * 18}px"><span class="twisty">${dp < 2 ? '▾' : ''}</span><span class="label">${esc(o.name)}</span><span class="sub">${o.s ? 'Locally applied' : 'Inherited'}</span></div>`; }).join('');
+}
+function renderSavebar() {
+  const sb = $('savebar'), d = dirty();
+  sb.hidden = !d;
+  if (!d) { sb.innerHTML = ''; sb._h = ''; return; }
+  const pp = parentPath(st.sel);
+  const html = `<span class="msg">Unsaved changes to ${esc(ou(st.sel).name)}</span>${V === 'B4' ? `<span class="menuwrap"><button type="button" class="outline" data-menu>Compare ▴</button>${st.menu ? `<div class="menu"><button data-openmodal="saved">Your unsaved changes<span class="hint">Last saved ⇆ what you'd save now</span></button>${pp ? `<button data-openmodal="parent">With the parent<span class="hint">${esc(label(pp))} ⇆ this OU</span></button>` : ''}</div>` : ''}</span>` : ''}<button type="button" class="text" data-discard>Cancel</button><button type="button" data-save>Save</button>`;
+  if (sb._h !== html) { sb.innerHTML = html; sb._h = html; } // don't replace buttons mid-click
+}
+function renderOverlays() {
+  const dr = $('drawer'); dr.hidden = !(V === 'B2' && st.drawer); $('main').classList.toggle('withdrawer', !dr.hidden);
+  if (!dr.hidden) dr.innerHTML = `<header>Compare side by side<span style="flex:1"></span><button class="text" data-closedrawer>✕</button></header><div class="body">${splitHtml(ALLKEYS)}</div>`;
+  const md = $('modal'); md.hidden = !(V === 'B4' && st.modal);
+  if (!md.hidden) md.innerHTML = `<div class="box"><header>Compare side by side<span style="flex:1"></span><button class="text" data-closemodal>Close</button></header><div class="body">${splitHtml(ALLKEYS)}</div></div>`;
 }
 function render() {
-  const v = VARIANTS.find(x => x[0] === cur);
-  const view = $('view');
-  view.innerHTML = v[2]();
-  wire(view); v[3](view);
-  const hs = view.querySelector('#hideSame'); if (hs) hs.onchange = () => { state.hideSame = hs.checked; render(); };
-  view.querySelectorAll('[data-fold]').forEach(f => f.onclick = () => { state.foldOpen[f.dataset.fold] = true; render(); });
-  renderTree(); renderSwitcher();
+  $('view').innerHTML = (B[V] || S[V])();
+  renderTree(); renderSwitcher(); renderSavebar(); renderOverlays();
+  document.querySelectorAll('.quick textarea').forEach(grow);
 }
-document.addEventListener('keydown', e => {
-  if (e.target.closest('input, textarea, select, [contenteditable]')) return;
-  if (e.key === 'ArrowLeft') step(-1); if (e.key === 'ArrowRight') step(1);
+// light refresh while typing (keeps focus): the panels that show diffs, the save bar, pills
+function refresh() {
+  renderSavebar(); renderOverlays();
+  if (V === 'B1' || V === 'B5' || V === 'B2') { const n = document.querySelector('.subtabs .n'); if (n) { const t = cmpTarget(); n.textContent = counts(t.base, cur(), ALLKEYS).n; } }
+}
+const grow = ta => { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 2 + 'px'; };
+const schedOf = el => { const n = el.closest('[data-sid]'); return n && sched.find(s => s.id === +n.dataset.sid); };
+function fieldErr(el, msg) { el.classList.toggle('invalid', !!msg); const e = el.parentNode.querySelector('.fielderr'); if (e) { e.textContent = msg; e.hidden = !msg; } }
+
+document.addEventListener('click', e => {
+  const t = e.target.closest('button, .node, .chip.btn, [data-kind]'); if (!t) { if (st.menu && !e.target.closest('.menu')) { st.menu = false; renderSavebar(); } return; }
+  const ds = t.dataset;
+  if (t.classList.contains('node')) { st.sel = ds.path; st.cmp = 'parent'; st.b1tab = 'settings'; st.cardOpen = {}; st.rowOpen = {}; render(); return; }
+  if (ds.sw) return stepV(+ds.sw);
+  if (ds.jump) return go(ds.jump);
+  if (ds.b1) { st.b1tab = ds.b1; return render(); }
+  if ('drawer' in ds) { st.drawer = !st.drawer; return renderOverlays(); }
+  if ('closedrawer' in ds) { st.drawer = false; return renderOverlays(); }
+  if (ds.cardcmp) { st.cardOpen[ds.cardcmp] = !st.cardOpen[ds.cardcmp]; return render(); }
+  if ('menu' in ds) { st.menu = !st.menu; return renderSavebar(); }
+  if (ds.openmodal) { st.cmp = ds.openmodal === 'saved' && ou(st.sel).s ? 'saved' : (parentPath(st.sel) ? 'parent' : 'saved'); st.modal = true; st.menu = false; renderSavebar(); return renderOverlays(); }
+  if ('closemodal' in ds) { st.modal = null; return renderOverlays(); }
+  if (ds.rowtoggle) { st.rowOpen[ds.rowtoggle] = !st.rowOpen[ds.rowtoggle]; return render(); }
+  if ('allopen' in ds) { st.allOpen = !st.allOpen; return render(); }
+  if ('discard' in ds) { delete work[st.sel]; return render(); }
+  if ('save' in ds) { const o = ou(st.sel); o.s = structuredClone(cur()); return render(); }
+  // schedules
+  if (ds.qastart) { qa.startNow = ds.qastart === 'now'; if (!qa.startNow && !qa.from) qa.from = at(addDays(TODAY, 1), 480); return render(); }
+  if (ds.qadur) { qa.dur = ds.qadur; return render(); }
+  if ('qaadd' in ds) return quickAdd();
+  if ('addsched' in ds) { sched.push({ id: SID++, name: '', days: ['mon','tue','wed','thu','fri'], start: '', end: '', mode: '', allow: [], block: [], once: false, until: null }); return render(); }
+  const s = schedOf(t); if (!s) return;
+  if ('del' in ds) { sched.splice(sched.indexOf(s), 1); return render(); }
+  if (ds.up) { s.until = UNTIL_PRESETS[ds.up][1](); return render(); }
+  if (ds.fp) { const f = FOR_PRESETS[ds.fp][1]; s.from = Math.floor(NOW / MIN) * MIN; s.to = f === 'today' ? at(TODAY, 1439) : s.from + f * H; return render(); }
 });
+document.addEventListener('change', e => {
+  const t = e.target, ds = t.dataset;
+  if ('cmp' in ds) { st.cmp = t.value; return render(); }
+  if (ds.qa === 'action') { qa.action = t.value; return render(); }
+  if (ds.qa === 'dur') { qa.dur = t.value; if (t.value === 'until' && qa.untilDay == null) { const f = qa.startNow ? NOW : qa.from; qa.untilDay = dayStart(f); qa.untilMin = Math.min(1439, clockOf(f) + 180); } return render(); }
+  const s = schedOf(t);
+  if (ds.kind && s) {
+    if (ds.kind === 'once') { s.once = true; s.from = Math.floor(NOW / MIN) * MIN; s.to = s.from + 3 * H; }
+    else { if (s.once) { Object.assign(s, { days: ['mon','tue','wed','thu','fri'], start: '08:00', end: '15:00' }); } s.once = false; s.until = ds.kind === 'until' ? (s.until && s.until > NOW ? s.until : UNTIL_PRESETS[1][1]()) : null; }
+    return render();
+  }
+  if ('runs' in ds && s) { if (t.value === 'once') { s.once = true; s.from = Math.floor(NOW / MIN) * MIN; s.to = s.from + 3 * H; } else { s.once = false; s.until = null; if (!s.days.length) Object.assign(s, { days: ['mon','tue','wed','thu','fri'], start: '08:00', end: '15:00' }); } return render(); }
+  if ('ending' in ds && s) { s.until = t.value === 'date' ? UNTIL_PRESETS[1][1]() : null; return render(); }
+  if (ds.day && s) { s.days = DAYLIST.map(x => x[0]).filter(k => t.closest('.days').querySelector(`[data-day="${k}"]`).checked); return render(); }
+  if (ds.sk === 'mode' && s) { s.mode = t.value; return; }
+  if (t.type === 'date') onDate(t);
+  // settings form
+  if (ds.f) { if (t.tagName !== 'TEXTAREA') { const c = cur(); c[ds.f] = t.type === 'checkbox' ? t.checked : t.value; } if (V === 'B5') return render(); refresh(); }
+});
+document.addEventListener('input', e => {
+  const t = e.target, ds = t.dataset;
+  if (ds.qa === 'sites') { qa.sites = t.value; grow(t); return; }
+  if (ds.f && t.tagName === 'TEXTAREA') { cur()[ds.f] = t.value.split('\n').map(x => x.trim()).filter(Boolean); refresh(); return; }
+  if (ds.f && t.type === 'text') { cur()[ds.f] = t.value; refresh(); return; }
+  const s = schedOf(t);
+  if (s && ds.sk === 'name') s.name = t.value;
+  if (s && (ds.sk === 'allow' || ds.sk === 'block')) s[ds.sk] = t.value.split('\n').map(x => x.trim()).filter(Boolean);
+});
+// time and typed-date fields are checked on blur, like the dashboard's time fields
+document.addEventListener('focusout', e => {
+  const t = e.target, ds = t.dataset;
+  if (ds.time) {
+    const txt = t.value.trim(), m = parseClock(txt);
+    if (!txt) return fieldErr(t, '');
+    if (m == null) return fieldErr(t, 'Enter a time like 8:00 am or 3:30 pm.');
+    t.value = formatClock(m); fieldErr(t, '');
+    if (ds.time === 'qa-fromMin') { qa.from = at(qa.from ? dayStart(qa.from) : TODAY, m); return; }
+    if (ds.time === 'qa-untilMin') { qa.untilMin = m; return; }
+    const s = schedOf(t); if (!s) return;
+    if (ds.time === 'start' || ds.time === 'end') s[ds.time] = storedClock(m);
+    if (ds.time === 'fromMin') s.from = at(dayStart(s.from), m);
+    if (ds.time === 'toMin') s.to = at(dayStart(s.to), m);
+    if (s.once && s.to <= s.from) return fieldErr(t, 'The end has to be after the start.');
+    updatePill(s);
+  }
+  if (ds.date && t.type === 'text') {
+    const txt = t.value.trim(), d = parseDay(txt);
+    if (!txt) return fieldErr(t, '');
+    if (d == null) return fieldErr(t, 'Enter a date like Dec 30, 12/30 or fri.');
+    t.value = fmtDay(d); fieldErr(t, ''); setDate(t, d);
+  }
+});
+function onDate(t) { if (!t.value) return; const [y, m, d] = t.value.split('-').map(Number); setDate(t, new Date(y, m - 1, d).getTime()); }
+function setDate(t, d) {
+  const k = t.dataset.date;
+  if (k === 'qa-fromDay') { qa.from = at(d, qa.from ? clockOf(qa.from) : 480); return; }
+  if (k === 'qa-untilDay') { qa.untilDay = d; return; }
+  const s = schedOf(t); if (!s) return;
+  if (k === 'until') s.until = at(d, 1439);
+  if (k === 'fromDay') s.from = at(d, clockOf(s.from));
+  if (k === 'toDay') s.to = at(d, clockOf(s.to));
+  if (s.once && s.to <= s.from) fieldErr(t, 'The end has to be after the start.');
+  render();
+}
+function updatePill(s) { const p = document.querySelector(`[data-pill="${s.id}"]`); if (p) { const x = schedStatus(s); p.className = 'status ' + x.cls; p.textContent = x.txt; } const pre = document.querySelector('pre.saved'); if (pre) pre.innerHTML = '<b>Saved as (prototype)</b>\n' + esc(savedJson()); }
+document.addEventListener('keydown', e => {
+  if (e.target.dataset && e.target.dataset.qa === 'sites' && e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); quickAdd(); return; }
+  if (e.key === 'Escape') { st.modal = null; st.drawer = false; st.menu = false; renderOverlays(); renderSavebar(); }
+  if (e.target.closest('input, textarea, select, [contenteditable]')) return;
+  if (e.key === 'ArrowLeft') stepV(-1); if (e.key === 'ArrowRight') stepV(1);
+});
+$('modal').addEventListener('click', e => { if (e.target.id === 'modal') { st.modal = null; renderOverlays(); } });
 render();
+if (V[0] === 'S') setTimeout(() => $('schedCard').scrollIntoView({ block: 'start' }), 0);
+}
 </script>
 </body>
 </html>
