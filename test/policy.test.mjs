@@ -4,7 +4,7 @@ import {
   parseEntry, parseList, normalizeConfig, isScheduleActive, effectivePolicy, nextChange,
   buildRules, pathRegex, localTime, PRIORITY, allowsPage, isSamePage, isSettling, LINK_SETTLE_MS,
   makeTempAllow, activeTempAllows, tempAllows, pageRegex, hashPassword, verifyPassword, parsePasswordHash,
-  trustRegex, siteTrusts, tabTrustRule, siteOf,
+  trustRegex, siteTrusts, tabTrustRule, siteOf, formatClock,
 } from '../extension/lib/policy.js';
 
 test('approved-source trust covers the site and its www twin, not other subdomains', () => {
@@ -232,4 +232,13 @@ test('normalizeConfig keeps only a well-formed password hash', async () => {
   assert.equal(normalizeConfig({ overridePassword: stored }).overridePassword, stored);
   assert.equal(normalizeConfig({ overridePassword: 'plaintext' }).overridePassword, '');
   assert.equal(normalizeConfig({}).overridePassword, '');
+});
+
+test('formatClock uses a 12-hour clock and names the day only when it is not today', () => {
+  const now = at(MON, '12:30');
+  assert.equal(formatClock(at(MON, '15:00'), now), 'at 3:00 pm');
+  assert.equal(formatClock(at(MON, '12:31'), now), 'at 12:31 pm');
+  assert.equal(formatClock(at(TUE, '00:05'), now), 'tomorrow at 12:05 am');
+  assert.equal(formatClock(at(3, '08:00'), now), 'Wednesday at 8:00 am');
+  assert.equal(formatClock(at(MON, '09:00'), now), 'next Monday at 9:00 am');
 });

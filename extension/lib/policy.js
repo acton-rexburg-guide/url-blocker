@@ -184,10 +184,14 @@ export function nextChange(config, now) {
   return null;
 }
 
-export function formatClock(t) {
-  const h = String(Math.floor(t.minutes / 60)).padStart(2, '0');
-  const m = String(t.minutes % 60).padStart(2, '0');
-  return `${DAY_NAMES[t.day]} ${h}:${m}`;
+// When `t` comes, in words, as seen at `now`: "at 3:00 pm" later today,
+// "tomorrow at 8:05 am", otherwise "Wednesday at 3:00 pm".
+export function formatClock(t, now) {
+  const h = Math.floor(t.minutes / 60);
+  const time = `${h % 12 || 12}:${String(t.minutes % 60).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`;
+  if (now && t.day === now.day && t.minutes > now.minutes) return `at ${time}`;
+  if (now && t.day === (now.day + 1) % 7) return `tomorrow at ${time}`;
+  return `${now && t.day === now.day ? 'next ' : ''}${DAY_NAMES[t.day]} at ${time}`;
 }
 
 export function hostMatches(host, entries) {

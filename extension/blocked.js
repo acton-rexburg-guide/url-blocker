@@ -58,10 +58,11 @@ form.addEventListener('submit', async (e) => {
     $('siteName').textContent = siteOf(new URL(blockedUrl).hostname);
   }
   if (config.blockMessage) document.getElementById('message').textContent = config.blockMessage;
-  const next = config.schedules.length ? nextChange(config, localTime(new Date(), config.timezone)) : null;
+  const now = localTime(new Date(), config.timezone);
+  const next = config.schedules.length ? nextChange(config, now) : null;
   if (next) {
     const el = document.getElementById('next');
-    el.textContent = `Access rules next change ${formatClock(next)}.`;
+    el.textContent = `Access rules next change ${formatClock(next, now)}.`;
     el.hidden = false;
   }
 })();
