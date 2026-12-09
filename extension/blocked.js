@@ -62,7 +62,7 @@ form.addEventListener('submit', async (e) => {
   const next = config.schedules.length ? nextChange(config, now) : null;
   if (next) {
     const el = document.getElementById('next');
-    el.textContent = `Access rules next change ${formatClock(next, now)}.`;
+    el.textContent = `Access rules change ${formatClock(next, now)}.`;
     el.hidden = false;
   }
 })();
