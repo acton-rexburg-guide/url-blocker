@@ -92,18 +92,36 @@ function scheduleExpiry(temps, now) {
 }
 
 // Sends open tabs whose page the current rules no longer allow to the blocked
-// page. A site reached from an approved source stays open in its tab, the
-// same as it would for a new request in that tab.
+// page, and sends tabs on the blocked page back to their site once the rules
+// allow it again (so nobody has to press Retry). A site reached from an
+// approved source stays open in its tab, the same as it would for a new
+// request in that tab.
 async function closeBlockedTabs(config, temps) {
   const now = Date.now();
   const policy = effectivePolicy(config, localTime(new Date(), config.timezone));
   const tabs = await getTabs();
   for (const t of await chrome.tabs.query({})) {
+    if (t.id === undefined) continue;
     const url = t.url ?? '';
-    if (t.id === undefined || !/^https?:/.test(url)) continue;
+    const original = originalOfBlockedPage(url);
+    if (original) {
+      if (tabAllows(tabs[t.id], original, policy, config, temps, now)) {
+        await chrome.tabs.update(t.id, { url: original });
+      }
+      continue;
+    }
+    if (!/^https?:/.test(url)) continue;
     if (tabAllows(tabs[t.id], url, policy, config, temps, now)) continue;
     await chrome.tabs.update(t.id, { url: blockedPage(url) });
   }
+}
+
+// The site a tab on our blocked page was trying to reach, or null.
+function originalOfBlockedPage(url) {
+  const prefix = blockedPage('');
+  if (!url.startsWith(prefix)) return null;
+  const original = url.slice(prefix.length);
+  return /^https?:/.test(original) ? original : null;
 }
 
 const MAX_TRIES = 5;
