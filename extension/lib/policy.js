@@ -6,7 +6,8 @@ export const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday'
 
 // Rule priorities: a higher number wins when several rules match a request.
 // Allow beats block, the same way Chrome's own URLAllowlist beats URLBlocklist.
-export const PRIORITY = { CATCH_ALL: 1, BLOCK: 2, ALLOW: 3, SOURCE: 4, TEMP: 4, ESSENTIAL: 5 };
+// "Always blocked" beats every allow except Google sign-in pages.
+export const PRIORITY = { CATCH_ALL: 1, BLOCK: 2, ALLOW: 3, SOURCE: 4, TEMP: 4, ALWAYS: 5, ESSENTIAL: 6 };
 
 // Pages a person has to be able to open in a tab (or an embedded frame) to
 // sign in and keep their Google account working, even when "google.com" is
@@ -28,6 +29,8 @@ export const DEFAULTS = Object.freeze({
   mode: 'blocklist',
   allow: [],
   block: [],
+  alwaysBlockLists: [],
+  alwaysBlock: [],
   approvedSources: [],
   approvedSourceScope: 'site',
   schedules: [],
@@ -92,6 +95,13 @@ export function isValidTimezone(tz) {
   }
 }
 
+// One named list in "Always blocked", such as "Social media".
+function normalizeAlwaysList(raw, i) {
+  if (!raw || typeof raw !== 'object') return null;
+  const name = typeof raw.name === 'string' ? raw.name.trim().slice(0, 60) : '';
+  return { name: name || 'List ' + (i + 1), enabled: raw.enabled === true, sites: parseList(raw.sites) };
+}
+
 function normalizeSchedule(raw) {
   if (!raw || typeof raw !== 'object') return null;
   const days = (Array.isArray(raw.days) ? raw.days : [])
@@ -117,6 +127,8 @@ export function normalizeConfig(raw = {}) {
     mode: raw.mode === 'allowlist' ? 'allowlist' : 'blocklist',
     allow: parseList(raw.allow),
     block: parseList(raw.block),
+    alwaysBlockLists: (Array.isArray(raw.alwaysBlockLists) ? raw.alwaysBlockLists : []).map(normalizeAlwaysList).filter(Boolean),
+    alwaysBlock: parseList(raw.alwaysBlock),
     approvedSources: parseList(raw.approvedSources),
     approvedSourceScope: raw.approvedSourceScope === 'link' ? 'link' : 'site',
     schedules: (Array.isArray(raw.schedules) ? raw.schedules : []).map(normalizeSchedule).filter(Boolean),
@@ -198,6 +210,16 @@ export function hostMatches(host, entries) {
   return entries.some((e) => host === e.host || host.endsWith('.' + e.host));
 }
 
+// The first entry covering this host and path, or undefined.
+function entryFor(host, path, entries) {
+  return entries.find((e) => hostMatches(host, [e]) && path.startsWith(e.path));
+}
+
+// Every "Always blocked" entry in use: the sites of each turned-on list, then "Other".
+export function alwaysBlockEntries(config) {
+  return merge(...config.alwaysBlockLists.filter((l) => l.enabled).map((l) => l.sites), config.alwaysBlock);
+}
+
 export function siteOf(host) {
   return host.replace(/^www\./, '');
 }
@@ -249,6 +271,7 @@ export function buildRules(policy, config, extensionId, temps = []) {
   }
   block(PRIORITY.BLOCK, policy.block);
   allow(PRIORITY.ALLOW, policy.allow);
+  block(PRIORITY.ALWAYS, alwaysBlockEntries(config));
 
   const sources = [...new Set(config.approvedSources.map((e) => e.host))];
   if (sources.length) {
@@ -281,26 +304,54 @@ export function tabTrustRule(id, tabId, site, config) {
   return { id, priority: PRIORITY.SOURCE, action: { type: 'allow' }, condition: { tabIds: [tabId], regexFilter: trustRegex(site), resourceTypes: frameTypes(config) } };
 }
 
-// Whether the rules from buildRules() let `url` load as a top-level page on
-// their own, without counting the page that opened it. Used for in-page
-// navigations (history.pushState), which never reach declarativeNetRequest.
-export function allowsPage(url, policy, config, temps = []) {
+// Whether `url` would open as a new page right now, and why, in words for the
+// dashboard's preview. Mirrors buildRules() in the same order of priority:
+//   { blocked, always, list, reason }
+// `always` marks an "Always blocked" site, and `list` names the list it is on
+// ('' for "Other"). A temporary allow (see allowsPage) is not counted here.
+export function explainUrl(url, policy, config) {
   let u;
   try {
     u = new URL(url);
   } catch {
-    return true;
+    return { blocked: false, always: false, list: null, reason: "That isn't a web address." };
   }
-  if (u.protocol !== 'http:' && u.protocol !== 'https:') return true;
-  if (temps.some((t) => tempAllows(t, url))) return true;
+  const open = (reason) => ({ blocked: false, always: false, list: null, reason });
+  const shut = (reason) => ({ blocked: true, always: false, list: null, reason });
+  if (u.protocol !== 'http:' && u.protocol !== 'https:') return open('Only web pages (http and https) are filtered.');
   const host = u.hostname.toLowerCase();
   const path = u.pathname.toLowerCase();
-  const matches = (entries) => entries.some((e) => hostMatches(host, [e]) && path.startsWith(e.path));
-  if (config.protectEssentials && matches(parseList(ESSENTIAL_ENTRIES))) return true;
-  if (hostMatches(host, config.approvedSources)) return true;
-  if (matches(policy.allow)) return true;
-  if (matches(policy.block)) return false;
-  return policy.mode !== 'allowlist';
+  if (config.protectEssentials && entryFor(host, path, parseList(ESSENTIAL_ENTRIES))) return open('Google sign-in pages are never blocked.');
+  const list = config.alwaysBlockLists.find((l) => l.enabled && entryFor(host, path, l.sites));
+  if (list) return { blocked: true, always: true, list: list.name, reason: 'It is on the "' + list.name + '" list in Always blocked.' };
+  if (entryFor(host, path, config.alwaysBlock)) return { blocked: true, always: true, list: '', reason: 'It is under Other in Always blocked.' };
+  if (hostMatches(host, config.approvedSources)) return open('It is an approved source.');
+  const fromSources = config.approvedSources.length ? ' Links to it from an approved source still open.' : '';
+  if (entryFor(host, path, policy.allow)) {
+    return open(entryFor(host, path, config.allow) ? 'It is on the allowed sites.' : 'A schedule that is on now allows it.');
+  }
+  if (entryFor(host, path, policy.block)) {
+    return shut((entryFor(host, path, config.block) ? 'It is on the blocked sites.' : 'A schedule that is on now blocks it.') + fromSources);
+  }
+  const modeBy = policy.mode !== config.mode ? ' (set by a schedule that is on now)' : '';
+  if (policy.mode === 'allowlist') return shut("It isn't on the allowed sites, and the mode is Allowlist" + modeBy + '.' + fromSources);
+  return open('Nothing blocks it, and the mode is Blocklist' + modeBy + '.');
+}
+
+// The "Always blocked" list that covers `url` (its name, or '' for "Other"),
+// or null if the site isn't always blocked.
+export function alwaysBlockedBy(url, config) {
+  const v = explainUrl(url, { mode: config.mode, allow: [], block: [] }, config);
+  return v.always ? v.list : null;
+}
+
+// Whether the rules from buildRules() let `url` load as a top-level page on
+// their own, without counting the page that opened it. Used for in-page
+// navigations (history.pushState), which never reach declarativeNetRequest.
+export function allowsPage(url, policy, config, temps = []) {
+  const v = explainUrl(url, policy, config);
+  if (!v.blocked) return true;
+  return !v.always && temps.some((t) => tempAllows(t, url));
 }
 
 // Whether `url` is still the page `linked` points to: same origin and path,

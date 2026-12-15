@@ -5,11 +5,16 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { normalizeConfig, verifyPassword } from '../extension/lib/policy.js';
+import * as policy from '../extension/lib/policy.js';
+import { renderBlockedPage } from '../extension/lib/blocked-view.js';
+import { sharedSource } from '../scripts/shared.mjs';
+
+const { normalizeConfig, verifyPassword } = policy;
 
 const read = (path) => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 const CODE = read('dashboard/Code.gs');
 const INDEX = read('dashboard/Index.html');
+const SHARED = read('dashboard/Shared.gs');
 const SCHEMA = JSON.parse(read('extension/schema.json'));
 const EXT_ID = 'chnnefiligaknogfjhfhbmiahinkldmf';
 
@@ -49,6 +54,7 @@ function fakeWorkspace({ policies = {}, groups = [], props = {} } = {}) {
     } },
   };
   vm.createContext(ctx);
+  vm.runInContext(SHARED, ctx);
   vm.runInContext(CODE, ctx);
   return { gs: ctx, requests, store };
 }
@@ -301,7 +307,7 @@ test('checkUser explains an unknown user or missing extension ID', () => {
 // --- Extension pages ---------------------------------------------------------
 
 test('extension pages only look up elements that exist', () => {
-  for (const [html, js] of [['extension/popup.html', 'extension/popup.js'], ['extension/blocked.html', 'extension/blocked.js']]) {
+  for (const [html, js] of [['extension/popup.html', 'extension/popup.js'], ['extension/blocked.html', 'extension/blocked.js'], ['extension/blocked.html', 'extension/lib/blocked-view.js']]) {
     const ids = idsIn(read(html));
     const used = [...read(js).matchAll(/(?:\$|getElementById)\('([^']+)'\)/g)].map((m) => m[1]);
     assert.deepEqual([...new Set(used.filter((id) => !ids.has(id)))], [], js);
@@ -313,4 +319,86 @@ test('every file the manifest names exists', () => {
   const files = [manifest.background.service_worker, manifest.action.default_popup, manifest.storage.managed_schema,
     ...Object.values(manifest.icons), ...manifest.web_accessible_resources.flatMap((r) => r.resources)];
   for (const f of files) assert.doesNotThrow(() => readFileSync(new URL('../extension/' + f, import.meta.url)), f);
+});
+
+// --- Always blocked and the blocked-page preview ----------------------------
+
+test('cleanConfig keeps always-blocked lists in the schema\'s shape', () => {
+  const { gs } = fakeWorkspace();
+  const clean = gs.cleanConfig({ alwaysBlockLists: [{ name: ' Games ', enabled: true, sites: ['poki.com', '*', ' '] }, { sites: 'a.com' }], alwaysBlock: ['x.com'] });
+  assert.deepEqual(JSON.parse(JSON.stringify(clean.alwaysBlockLists)), [
+    { name: 'Games', enabled: true, sites: ['poki.com'] },
+    { name: 'List 2', enabled: false, sites: ['a.com'] },
+  ]);
+  assert.deepEqual(Object.keys(clean.alwaysBlockLists[0]).sort(), Object.keys(SCHEMA.properties.alwaysBlockLists.items.properties).sort());
+  const read = normalizeConfig(JSON.parse(JSON.stringify(clean)));
+  assert.equal(policy.alwaysBlockedBy('https://poki.com/', read), 'Games');
+  assert.equal(policy.alwaysBlockedBy('https://x.com/', read), '');
+  assert.equal(policy.alwaysBlockedBy('https://a.com/', read), null);
+});
+
+test('dashboard/Shared.gs is up to date with the extension (run "npm run shared")', () => {
+  assert.equal(SHARED, sharedSource());
+});
+
+test('the preview runs the extension\'s own code and blocked page', () => {
+  const { gs } = fakeWorkspace();
+  const code = gs.getSharedCode();
+  assert.equal(code.blockedHtml, read('extension/blocked.html'));
+  assert.equal(code.css, read('extension/style.css'));
+  const api = new Function(code.js)();
+  for (const name of Object.keys(policy)) assert.equal(typeof api[name], typeof policy[name], name);
+  assert.equal(typeof api.renderBlockedPage, 'function');
+  const raw = { mode: 'allowlist', allow: ['wikipedia.org'], alwaysBlockLists: [{ name: 'Social media', enabled: true, sites: ['tiktok.com'] }] };
+  const config = normalizeConfig(raw);
+  const p = policy.effectivePolicy(config, { day: 1, minutes: 600 });
+  for (const url of ['https://tiktok.com/', 'https://wikipedia.org/', 'https://example.com/']) {
+    assert.deepEqual(api.explainUrl(url, p, api.normalizeConfig(raw)), policy.explainUrl(url, p, config), url);
+  }
+});
+
+test('Index.html loads the shared code and has no copy of the blocked page', () => {
+  assert.match(scriptOf(INDEX), /call\('getSharedCode'\)/);
+  assert.match(scriptOf(INDEX), /renderBlockedPage\(/);
+  assert.ok(!INDEX.includes('This site is blocked'), 'The preview must use extension/blocked.html, not a copy.');
+});
+
+// A stand-in for blocked.html's document: one plain object per id.
+function fakeBlockedPage() {
+  const els = {};
+  for (const id of idsIn(read('extension/blocked.html'))) els[id] = { hidden: /id="(tag|next|tempAllow)"/.test('id="' + id + '"'), textContent: '' };
+  return { doc: { getElementById: (id) => els[id] }, els };
+}
+
+test('the blocked page shows "Always blocked" with no way around it', () => {
+  const config = normalizeConfig({
+    blockMessage: 'Not during class.',
+    alwaysBlockLists: [{ name: 'Games', enabled: true, sites: ['poki.com'] }],
+    alwaysBlock: ['x.com'],
+    schedules: [{ days: ['mon'], start: '08:00', end: '15:00', mode: 'allowlist' }],
+  });
+  config.overridePassword = 'set';
+  const date = new Date(2026, 11, 14, 10, 0);
+
+  let { doc, els } = fakeBlockedPage();
+  assert.equal(renderBlockedPage(doc, { url: 'https://poki.com/game', config, date }), 'Games');
+  assert.equal(els.tag.hidden, false);
+  assert.equal(els.tag.textContent, 'Always blocked: Games');
+  assert.match(els.message.textContent, /never allows/);
+  assert.equal(els.retry.hidden, true);
+  assert.equal(els.tempAllow.hidden, true);
+  assert.equal(els.next.hidden, true);
+
+  ({ doc, els } = fakeBlockedPage());
+  assert.equal(renderBlockedPage(doc, { url: 'https://x.com/', config, date }), '');
+  assert.equal(els.tag.textContent, 'Always blocked');
+
+  ({ doc, els } = fakeBlockedPage());
+  assert.equal(renderBlockedPage(doc, { url: 'https://example.com/', config, date }), null);
+  assert.equal(els.tag.hidden, true);
+  assert.equal(els.message.textContent, 'Not during class.');
+  assert.equal(els.retry.hidden, false);
+  assert.equal(els.tempAllow.hidden, false);
+  assert.equal(els.siteName.textContent, 'example.com');
+  assert.match(els.next.textContent, /^Access rules change /);
 });

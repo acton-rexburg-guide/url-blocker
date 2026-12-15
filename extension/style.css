@@ -41,6 +41,9 @@ body {
 }
 h1 { font-size: 22px; margin: 0 0 12px; }
 .url { color: var(--muted); word-break: break-all; font-family: ui-monospace, monospace; font-size: 13px; }
+.tag { display: inline-block; margin: 0; padding: 3px 12px; border-radius: 12px; background: #fce8e6; color: #c5221f; font-size: 13px; font-weight: 600; }
+@media (prefers-color-scheme: dark) { .tag { background: #3c2a29; color: #f28b82; } }
+[hidden] { display: none !important; }
 .buttons { display: flex; gap: 8px; margin-top: 20px; }
 button {
   font: inherit;

@@ -4,7 +4,7 @@ import {
   parseEntry, parseList, normalizeConfig, isScheduleActive, effectivePolicy, nextChange,
   buildRules, pathRegex, localTime, PRIORITY, allowsPage, isSamePage, isSettling, LINK_SETTLE_MS,
   makeTempAllow, activeTempAllows, tempAllows, pageRegex, hashPassword, verifyPassword, parsePasswordHash,
-  trustRegex, siteTrusts, tabTrustRule, siteOf, formatClock,
+  trustRegex, siteTrusts, tabTrustRule, siteOf, formatClock, alwaysBlockedBy, explainUrl,
 } from '../extension/lib/policy.js';
 
 test('approved-source trust covers the site and its www twin, not other subdomains', () => {
@@ -241,4 +241,78 @@ test('formatClock uses a 12-hour clock and names the day only when it is not tod
   assert.equal(formatClock(at(TUE, '00:05'), now), 'tomorrow at 12:05 am');
   assert.equal(formatClock(at(3, '08:00'), now), 'Wednesday at 8:00 am');
   assert.equal(formatClock(at(MON, '09:00'), now), 'next Monday at 9:00 am');
+});
+
+// --- Always blocked ----------------------------------------------------------
+
+const alwaysConfig = (extra = {}) => normalizeConfig({
+  mode: 'blocklist',
+  allow: ['tiktok.com', 'wikipedia.org'],
+  approvedSources: ['classroom.google.com', 'reddit.com'],
+  alwaysBlockLists: [
+    { name: 'Social media', enabled: true, sites: ['tiktok.com', 'reddit.com'] },
+    { name: 'Games', enabled: false, sites: ['poki.com'] },
+  ],
+  alwaysBlock: ['youtube.com/shorts', 'accounts.google.com'],
+  overridePassword: '',
+  ...extra,
+});
+
+test('normalizeConfig keeps always-blocked lists and names unnamed ones', () => {
+  const c = normalizeConfig({ alwaysBlockLists: [{ name: '  ', enabled: true, sites: 'a.com\nb.com' }, null, { name: 'Off', sites: [] }], alwaysBlock: ['https://C.com/x'] });
+  assert.deepEqual(c.alwaysBlockLists.map((l) => [l.name, l.enabled, l.sites.length]), [['List 1', true, 2], ['Off', false, 0]]);
+  assert.deepEqual(c.alwaysBlock, [{ host: 'c.com', path: '/x' }]);
+  assert.deepEqual(normalizeConfig({}).alwaysBlockLists, []);
+});
+
+test('always-blocked sites outrank allows, approved sources and temporary allows, but not Google sign-in', () => {
+  const config = alwaysConfig();
+  const temps = [makeTempAllow('https://tiktok.com/', 'site', 30, Date.now())];
+  const rules = buildRules(effectivePolicy(config, at(1, '10:00')), config, 'abc', temps);
+  const always = rules.filter((r) => r.priority === PRIORITY.ALWAYS);
+  assert.deepEqual(always.find((r) => r.condition.requestDomains)?.condition.requestDomains, ['tiktok.com', 'reddit.com', 'accounts.google.com']);
+  assert.ok(always.some((r) => r.condition.regexFilter === pathRegex({ host: 'youtube.com', path: '/shorts' })));
+  assert.ok(always.every((r) => r.action.type === 'redirect' || r.action.type === 'block'));
+  for (const p of [PRIORITY.ALLOW, PRIORITY.SOURCE, PRIORITY.TEMP, PRIORITY.BLOCK, PRIORITY.CATCH_ALL]) assert.ok(PRIORITY.ALWAYS > p);
+  assert.ok(PRIORITY.ESSENTIAL > PRIORITY.ALWAYS);
+  // Turned-off lists add nothing.
+  assert.ok(!JSON.stringify(always).includes('poki'));
+});
+
+test('allowsPage refuses always-blocked pages whatever else allows them', () => {
+  const config = alwaysConfig();
+  const policy = effectivePolicy(config, at(1, '10:00'));
+  const temps = [makeTempAllow('https://www.tiktok.com/', 'site', 30, Date.now()), makeTempAllow('https://youtube.com/shorts/1', 'page', 30, Date.now())];
+  for (const url of ['https://www.tiktok.com/@x', 'https://reddit.com/r/a', 'https://youtube.com/shorts/1']) assert.equal(allowsPage(url, policy, config, temps), false, url);
+  for (const url of ['https://poki.com/', 'https://youtube.com/watch?v=1', 'https://wikipedia.org/', 'https://accounts.google.com/signin']) assert.equal(allowsPage(url, policy, config), true, url);
+  assert.equal(allowsPage('https://accounts.google.com/', policy, alwaysConfig({ protectEssentials: false })), false);
+});
+
+test('alwaysBlockedBy names the list, "" for Other, null otherwise', () => {
+  const config = alwaysConfig();
+  assert.equal(alwaysBlockedBy('https://m.tiktok.com/', config), 'Social media');
+  assert.equal(alwaysBlockedBy('https://youtube.com/shorts/abc', config), '');
+  assert.equal(alwaysBlockedBy('https://poki.com/', config), null);
+  assert.equal(alwaysBlockedBy('https://accounts.google.com/', config), null);
+  assert.equal(alwaysBlockedBy('not a url', config), null);
+});
+
+test('explainUrl agrees with allowsPage and gives a reason', () => {
+  const configs = [alwaysConfig(), alwaysConfig({ mode: 'allowlist' }), alwaysConfig({ block: ['wikipedia.org', 'poki.com'], schedules: [{ days: ['mon'], start: '08:00', end: '15:00', mode: 'allowlist', allow: ['khanacademy.org'] }] })];
+  const urls = ['https://tiktok.com/', 'https://poki.com/', 'https://wikipedia.org/wiki/A', 'https://khanacademy.org/', 'https://classroom.google.com/',
+    'https://example.com/', 'https://accounts.google.com/', 'https://youtube.com/shorts/x', 'ftp://x.com/', 'nonsense'];
+  for (const config of configs) {
+    for (const now of [at(1, '10:00'), at(0, '10:00')]) {
+      const policy = effectivePolicy(config, now);
+      for (const url of urls) {
+        const v = explainUrl(url, policy, config);
+        assert.equal(v.blocked, !allowsPage(url, policy, config), config.mode + ' ' + url);
+        assert.ok(v.reason.length > 10, url);
+      }
+    }
+  }
+  const sched = configs[2];
+  assert.match(explainUrl('https://khanacademy.org/', effectivePolicy(sched, at(1, '10:00')), sched).reason, /schedule/);
+  assert.match(explainUrl('https://example.com/', effectivePolicy(sched, at(1, '10:00')), sched).reason, /Allowlist \(set by a schedule/);
+  assert.match(explainUrl('https://poki.com/', effectivePolicy(sched, at(0, '10:00')), sched).reason, /blocked sites.*approved source/);
 });

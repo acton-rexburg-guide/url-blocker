@@ -131,7 +131,52 @@
     details.qa[open] > summary { margin-bottom:12px; }
     details.qa > .card, details.qa > .qabody { margin-left:16px; }
 
+    /* A card that folds to one line (Always blocked) */
+    details.card.collapsible > summary { list-style:none; font-size:16px; font-weight:500; padding:14px 24px; display:flex; align-items:center; gap:10px; cursor:pointer; flex-wrap:wrap; border-radius:8px; }
+    details.card.collapsible > summary::-webkit-details-marker { display:none; }
+    details.card.collapsible > summary:hover { background:var(--hover); }
+    details.card.collapsible[open] > summary { border-bottom:1px solid var(--border); border-radius:8px 8px 0 0; }
+    details.card.collapsible > summary .caret { color:var(--muted); font-size:12px; width:14px; transition:transform .15s; }
+    details.card.collapsible[open] > summary .caret { transform:rotate(90deg); }
+    details.card.collapsible > summary .sum { display:flex; gap:6px; flex-wrap:wrap; font-size:12px; font-weight:400; }
+    details.card.collapsible > summary .toggle { color:var(--accent); font-size:13px; font-weight:500; margin-left:auto; }
+    details.card.collapsible > summary .toggle::after { content:'Edit'; }
+    details.card.collapsible[open] > summary .toggle::after { content:'Close'; }
+    .presets { display:grid; grid-template-columns:1fr 1fr; gap:12px; align-items:start; }
+    .presets:empty { display:none; }
+    .preset { border:1px solid var(--border); border-radius:8px; padding:10px 14px; }
+    .preset:has(.on:checked) { border-color:var(--accent); background:var(--accent-bg); }
+    .preset .head { display:flex; gap:8px; align-items:center; font-weight:500; }
+    .preset .head .on { margin:0; flex:0 0 auto; }
+    /* The name reads as plain text until hovered or clicked. */
+    .preset .head .nm { flex:0 1 auto; field-sizing:content; min-width:6ch; max-width:100%; padding:3px 6px; margin-left:-6px; font-weight:500; border:1px solid transparent; background:transparent; border-radius:4px; text-overflow:ellipsis; }
+    .preset .head .nm:hover, .preset .head .nm:focus, .preset .head .nm:placeholder-shown { border-color:var(--border); background:var(--card); }
+    .preset .count { color:var(--muted); font-weight:400; font-size:13px; white-space:nowrap; }
+    .preset .rm { margin-left:auto; padding:2px 8px; font-size:13px; }
+    .preset details { margin-top:6px; }
+    .preset details summary { color:var(--accent); cursor:pointer; font-size:13px; font-weight:500; }
+    .preset textarea { margin-top:8px; min-height:150px; }
+    .infoline { display:flex; gap:10px; align-items:flex-start; }
+    .infoline .dot { width:20px; height:20px; flex:0 0 20px; border-radius:50%; background:var(--accent-bg); color:var(--accent); font-weight:700; text-align:center; line-height:20px; font-size:13px; }
+    a.linkbutton { display:inline-block; font-weight:500; padding:8px 16px; border-radius:4px; border:1px solid var(--border); color:var(--accent); text-decoration:none; }
+    a.linkbutton:hover { background:var(--accent-bg); }
+    ul.tight { margin:6px 0; padding-left:20px; }
+
+    /* Blocked page preview */
+    .segmented { display:inline-flex; flex-wrap:wrap; border:1px solid var(--border); border-radius:18px; overflow:hidden; margin-top:12px; }
+    .segmented .seglabel { padding:6px 4px 6px 14px; color:var(--muted); font-size:13px; }
+    .segmented button { background:none; color:var(--muted); border:0; border-left:1px solid var(--border); border-radius:0; padding:6px 16px; }
+    .segmented button.active { background:var(--accent-bg); color:var(--accent); }
+    .previewbox { border:1px dashed var(--border); border-radius:8px; overflow:hidden; }
+    #previewFrame { display:block; width:100%; height:380px; border:0; }
+    .opencard { padding:48px 24px; text-align:center; }
+    .opencard h3 { font-size:20px; font-weight:400; margin:8px 0 4px; }
+    .opencard p { margin:0 0 8px; }
+    .opencard .url { font-family:ui-monospace, monospace; font-size:13px; color:var(--muted); word-break:break-all; }
+    .okmark { width:40px; height:40px; margin:0 auto; border-radius:50%; background:var(--chip); color:var(--chip-text); font-size:22px; line-height:40px; font-weight:700; }
+
     @media (max-width: 760px) {
+      .presets { grid-template-columns:1fr; }
       body { display:block; height:auto; }
       .layout { display:block; }
       aside { width:auto; border-right:0; border-bottom:1px solid var(--border); }
@@ -191,6 +236,49 @@
           </div>
 
           <div id="editor" hidden>
+            <details class="card collapsible" id="always">
+              <summary>
+                <span class="caret" aria-hidden="true">▶</span>
+                <span>Always blocked</span>
+                <span class="sum" id="alwaysSummary"></span>
+                <span class="toggle"></span>
+              </summary>
+              <div class="setting">
+                <div class="name">How it works<span class="hint">Stronger than everything else on this page.</span></div>
+                <div>
+                  These sites never open, even when:
+                  <ul class="tight">
+                    <li>a link to them is clicked on an <b>approved source</b>,</li>
+                    <li>they're on the <b>allowed sites</b> or a schedule,</li>
+                    <li>someone enters the admin password to <b>temporarily allow</b> them.</li>
+                  </ul>
+                  <span class="hint">Only Google sign-in pages are exempt, so accounts keep working.</span>
+                </div>
+              </div>
+              <div class="setting">
+                <div class="name">Presets<span class="hint">Lists of sites you can name, edit, turn on and off, or remove. Social media and Games come filled in to start.</span></div>
+                <div>
+                  <div class="presets" id="alwaysLists"></div>
+                  <div class="buttons"><button type="button" class="outline" id="addAlwaysList">＋ Create new preset</button></div>
+                </div>
+              </div>
+              <div class="setting">
+                <div class="name">Other<span class="hint">Anything else that should never open. One per line, same format as the blocked sites.</span></div>
+                <div><textarea id="alwaysOther" style="min-height:70px" placeholder="unblocked-games.example&#10;youtube.com/shorts" aria-label="Other always-blocked sites"></textarea></div>
+              </div>
+              <div class="setting">
+                <div class="name">Adult content</div>
+                <div class="infoline">
+                  <span class="dot" aria-hidden="true">i</span>
+                  <div>
+                    Pornography is blocked by Chrome's own <b>SafeSites</b> filter. Google keeps that list, so it covers far more sites than a list here could.
+                    <span class="hint" style="display:block;margin-top:4px">Turn it on in the Admin console: Devices › Chrome › Settings › Users &amp; browsers › <b>SafeSites URL filter</b>. Also set <b>SafeSearch</b> to always on and <b>YouTube restricted mode</b>.</span>
+                    <div class="buttons" style="margin-top:8px"><a class="linkbutton" href="https://admin.google.com/ac/chrome/settings/user" target="_blank" rel="noopener">Open Admin console settings</a></div>
+                  </div>
+                </div>
+              </div>
+            </details>
+
             <section class="card">
               <h2>Rules <span class="spacer"></span><button id="import" type="button" class="text">Import Admin console URL lists</button></h2>
               <div class="setting">
@@ -245,6 +333,34 @@
               <p class="hint pad" style="margin:0;padding-bottom:0">While a schedule is on, its sites are added to the lists above and it can switch the mode. If several are on, the one lowest in this list decides the mode. An end time earlier than the start runs past midnight.</p>
               <div id="schedules"></div>
               <p class="hint pad" id="noSchedules" style="margin:0">No schedules. The rules above apply all the time.</p>
+            </section>
+
+            <section class="card">
+              <h2>Blocked page preview</h2>
+              <div class="setting">
+                <div class="name">Try a URL<span class="hint">What someone here would see right now, with the settings on this page (saved or not).</span></div>
+                <div>
+                  <input type="text" id="previewUrl" value="https://www.instagram.com/" autocomplete="off" aria-label="URL to preview">
+                  <p class="hint" id="previewWhy" style="margin:6px 0 0"></p>
+                  <div class="segmented"><span class="seglabel">Show the</span>
+                    <button type="button" data-kind="rules">Blocked by the rules</button>
+                    <button type="button" data-kind="always">Always blocked</button>
+                  </div>
+                </div>
+              </div>
+              <div class="pad">
+                <div class="previewbox">
+                  <div class="opencard" id="previewOpen" hidden>
+                    <div class="okmark" aria-hidden="true">✓</div>
+                    <h3>This site isn't blocked</h3>
+                    <p class="url" id="previewOpenUrl"></p>
+                    <p id="previewOpenWhy"></p>
+                    <p class="hint">Use the buttons above to see either blocked page for it.</p>
+                  </div>
+                  <p class="pad hint" id="previewError" hidden></p>
+                  <iframe id="previewFrame" title="Blocked page preview" hidden></iframe>
+                </div>
+              </div>
             </section>
 
             <section class="card">
@@ -493,6 +609,18 @@
     </div>
   </template>
 
+  <template id="alwaysListTpl">
+    <div class="preset">
+      <div class="head">
+        <input type="checkbox" class="on" aria-label="Use this preset">
+        <input type="text" class="nm" placeholder="Name this preset" aria-label="Preset name">
+        <span class="count"></span>
+        <button type="button" class="danger rm">Remove</button>
+      </div>
+      <details><summary>Edit sites</summary><textarea class="st" placeholder="One per line" aria-label="Sites"></textarea></details>
+    </div>
+  </template>
+
   <script>
     // Apps Script rewrites this script before serving it and breaks template
     // literals (a "//" inside one is taken as a comment), so use plain strings.
@@ -663,6 +791,7 @@
         fillForm(r.config);
         markSaved();
         $('editor').hidden = false;
+        renderPreview();
         showSource(r);
         return '';
       });
@@ -735,6 +864,119 @@
       return err;
     }
 
+    // --- Always blocked --------------------------------------------------------
+    // Presets are ordinary lists the admin owns. These two only come filled in.
+    // A target that has never saved presets gets them turned off, so saving
+    // an unrelated change never starts blocking anything by surprise.
+
+    const STARTER_LISTS = [
+      { name: 'Social media', sites: ['facebook.com', 'messenger.com', 'instagram.com', 'threads.net', 'tiktok.com', 'snapchat.com',
+        'x.com', 'twitter.com', 'reddit.com', 'discord.com', 'discord.gg', 'tumblr.com', 'pinterest.com', 'bsky.app', 'bere.al',
+        'twitch.tv', 'kick.com', 'telegram.org', 'web.whatsapp.com', 'omegle.com', 'ome.tv', 'wizz.app'] },
+      { name: 'Games', sites: ['roblox.com', 'poki.com', 'crazygames.com', 'coolmathgames.com', 'miniclip.com', 'friv.com', 'y8.com',
+        'kongregate.com', 'armorgames.com', 'addictinggames.com', 'agame.com', 'silvergames.com', 'kizi.com', 'gameflare.com', 'now.gg',
+        'epicgames.com', 'store.steampowered.com', 'steamcommunity.com', 'itch.io', 'krunker.io', 'shellshock.io', '1v1.lol',
+        'slither.io', 'agar.io'] },
+    ];
+
+    function addAlwaysList(l, open) {
+      const node = $('alwaysListTpl').content.firstElementChild.cloneNode(true);
+      node.querySelector('.on').checked = l.enabled === true;
+      node.querySelector('.nm').value = l.name || '';
+      node.querySelector('.st').value = (l.sites || []).join('\n');
+      node.querySelector('details').open = !!open;
+      node.querySelector('.rm').addEventListener('click', () => { node.remove(); onEdit(); });
+      $('alwaysLists').append(node);
+      return node;
+    }
+
+    function readAlwaysLists() {
+      return [...document.querySelectorAll('#alwaysLists .preset')].map((n) => ({
+        name: n.querySelector('.nm').value.trim(),
+        enabled: n.querySelector('.on').checked,
+        sites: n.querySelector('.st').value.split('\n').map((x) => x.trim()).filter(Boolean),
+      }));
+    }
+
+    // Site counts, and the one-line summary shown while the card is folded.
+    function updateAlwaysSummary() {
+      const chips = [];
+      document.querySelectorAll('#alwaysLists .preset').forEach((n, i) => {
+        const count = n.querySelector('.st').value.split('\n').filter((x) => x.trim()).length;
+        n.querySelector('.count').textContent = '· ' + count + (count === 1 ? ' site' : ' sites');
+        if (n.querySelector('.on').checked) chips.push(n.querySelector('.nm').value.trim() || 'List ' + (i + 1));
+      });
+      const other = lines('alwaysOther').length;
+      if (other) chips.push(other + ' other');
+      $('alwaysSummary').replaceChildren(...(chips.length ? chips : ['Nothing yet']).map((t) => {
+        const c = document.createElement('span');
+        c.className = chips.length ? 'chip warn' : 'hint';
+        c.textContent = t;
+        return c;
+      }));
+    }
+
+    $('addAlwaysList').addEventListener('click', () => {
+      const node = addAlwaysList({ name: '', enabled: true, sites: [] }, true);
+      onEdit();
+      node.querySelector('.nm').focus();
+    });
+
+    // --- Blocked page preview --------------------------------------------------
+    // Runs the extension's own code (extension/lib/policy.js and blocked-view.js,
+    // delivered by getSharedCode) on a copy of its own blocked.html, so the
+    // preview can't drift from what devices show.
+
+    let shared = null;          // { api, ready } once the extension's code has loaded
+    let previewChoice = null;   // 'rules' or 'always' when picked with the buttons
+
+    function loadShared() {
+      call('getSharedCode').then((code) => {
+        const api = new Function(code.js)();
+        const html = code.blockedHtml
+          .replace(/<link[^>]*href="style\.css"[^>]*>/, '<style>' + code.css + '</style>')
+          .replace(/<script[^>]*>[\s\S]*?<\/script>/g, '');
+        shared = { api: api, ready: false };
+        $('previewFrame').addEventListener('load', () => { shared.ready = true; renderPreview(); });
+        $('previewFrame').srcdoc = html;
+      }).catch((e) => {
+        $('previewError').textContent = 'The preview could not load: ' + (e.message || e);
+        $('previewError').hidden = false;
+      });
+    }
+
+    function renderPreview() {
+      if (!shared || !shared.ready || $('editor').hidden) return;
+      const api = shared.api;
+      const raw = $('previewUrl').value.trim();
+      const url = !raw ? '' : /^[a-z][a-z0-9+.-]*:/i.test(raw) ? raw : 'https://' + raw;
+      const config = api.normalizeConfig(readForm());
+      config.overridePassword = data.passwordSet ? 'set' : '';
+      const date = new Date();
+      const verdict = url ? api.explainUrl(url, api.effectivePolicy(config, api.localTime(date, config.timezone)), config) : null;
+      $('previewWhy').textContent = verdict ? verdict.reason : 'Type a web address to check it.';
+      const kind = previewChoice || (!verdict ? 'rules' : !verdict.blocked ? 'open' : verdict.always ? 'always' : 'rules');
+      document.querySelectorAll('.segmented button').forEach((b) => b.classList.toggle('active', b.dataset.kind === kind));
+      $('previewOpen').hidden = kind !== 'open';
+      $('previewFrame').hidden = kind === 'open';
+      if (kind === 'open') {
+        $('previewOpenUrl').textContent = url;
+        $('previewOpenWhy').textContent = verdict.reason;
+        return;
+      }
+      let list = null;
+      if (kind === 'always') {
+        const on = config.alwaysBlockLists.filter((l) => l.enabled);
+        list = verdict && verdict.always ? verdict.list : on.length ? on[0].name : '';
+      }
+      api.renderBlockedPage($('previewFrame').contentDocument, { url: url || 'https://example.com/', config: config, date: date, list: list });
+    }
+
+    document.querySelectorAll('.segmented button').forEach((b) => b.addEventListener('click', () => {
+      previewChoice = b.dataset.kind;
+      renderPreview();
+    }));
+
     // --- Form ------------------------------------------------------------------
 
     function addSchedule(s = {}) {
@@ -766,6 +1008,8 @@
         mode: radio('mode'),
         allow: lines('allow'),
         block: lines('block'),
+        alwaysBlockLists: readAlwaysLists(),
+        alwaysBlock: lines('alwaysOther'),
         approvedSources: lines('sources'),
         approvedSourceScope: radio('scope'),
         protectEssentials: $('protectEssentials').checked,
@@ -791,6 +1035,9 @@
       setRadio('mode', c.mode === 'allowlist' ? 'allowlist' : 'blocklist');
       $('allow').value = (c.allow || []).join('\n');
       $('block').value = (c.block || []).join('\n');
+      $('alwaysLists').replaceChildren();
+      (Array.isArray(c.alwaysBlockLists) ? c.alwaysBlockLists : STARTER_LISTS).forEach((l) => addAlwaysList(l));
+      $('alwaysOther').value = (c.alwaysBlock || []).join('\n');
       $('sources').value = (c.approvedSources || []).join('\n');
       setRadio('scope', c.approvedSourceScope === 'link' ? 'link' : 'site');
       $('protectEssentials').checked = c.protectEssentials !== false;
@@ -813,6 +1060,10 @@
     }
     function onEdit() {
       $('noSchedules').hidden = $('schedules').children.length > 0;
+      updateAlwaysSummary();
+      // Any change shows the verdict again rather than a version picked earlier.
+      previewChoice = null;
+      renderPreview();
       if (!$('json').hidden) $('json').textContent = JSON.stringify(readForm(), null, 2);
       updateSaveBar();
     }
@@ -836,6 +1087,8 @@
     }
 
     function showPasswordState(isSet) {
+      data.passwordSet = isSet;
+      renderPreview();
       $('removePassword').hidden = !isSet;
       $('setPassword').textContent = isSet ? 'Change password' : 'Set password';
       $('pwState').textContent = isSet
@@ -945,6 +1198,7 @@
       catch (e) { $('checkJson').hidden = false; $('checkJson').textContent = checkReport; status('Could not copy. The report is shown below; select and copy it.', 'err'); }
     });
 
+    loadShared();
     run('Loading directory', async () => {
       try {
         data = await call('getBootstrap');

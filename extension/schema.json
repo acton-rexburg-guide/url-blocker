@@ -18,6 +18,25 @@
       "type": "array",
       "items": { "type": "string" }
     },
+    "alwaysBlockLists": {
+      "title": "Always blocked lists",
+      "description": "Named lists of sites that never open: not from an approved source, not when allowed, not with the temporary-allow password. Only lists with enabled true are used.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string" },
+          "enabled": { "type": "boolean" },
+          "sites": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "alwaysBlock": {
+      "title": "Always blocked: other sites",
+      "description": "More sites that never open, in the same format as the blocked sites.",
+      "type": "array",
+      "items": { "type": "string" }
+    },
     "approvedSources": {
       "title": "Approved sources",
       "description": "Any link opened from these sites is allowed, whatever its domain.",

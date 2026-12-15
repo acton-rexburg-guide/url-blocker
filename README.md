@@ -7,6 +7,7 @@ A website filter for Chromebooks and managed Chrome browsers, run from Google Wo
 | Allowlist **or** blocklist | Pick a **mode** per OU or group. Allowlist blocks everything except what you allow. Blocklist allows everything except what you block. |
 | Timers by day and time | **Schedules** add sites or switch the mode on chosen days and times, such as "School hours, Mon–Fri 8:00 am–3:00 pm, allowlist". |
 | Links from a certain site always approved | **Approved sources**: any link opened from, say, `classroom.google.com` is allowed, whatever its domain. |
+| Some sites never allowed, not even through a trusted link | **Always blocked**: presets such as Social media and Games, plus your own sites, beat approved sources, allow lists and the temporary-allow password. Pornography is left to Chrome's own **SafeSites** filter (Step 3). |
 | Tied to Workspace OUs and groups | Settings are stored as Chrome policy on an **organizational unit** or **group**. Workspace handles inheritance and who gets what. |
 | Don't break the Chromebook when blocking Google | The filter only acts on web pages opened in tabs. It never touches ChromeOS system traffic, so there's no list of system services to maintain. A built-in setting keeps Google sign-in pages open even if `google.com` is blocked. See [Essential services](#essential-services-and-blocking-google). |
 
@@ -93,6 +94,7 @@ You need a Workspace **super admin**, or an admin with Chrome management and rea
    - Under **Google Cloud Platform (GCP) Project**, click **Change project** and enter the project number from step 1.
    - Back in **Editor**, replace the contents of `Code.gs` and `appsscript.json` with the files from `dashboard/`.
    - Add an HTML file named `Index` (**+ → HTML**) and paste in `dashboard/Index.html`.
+   - Add a script file named `Shared` (**+ → Script**) and paste in `dashboard/Shared.gs`. It holds the extension's own code for the blocked-page preview.
    - Edit `"timeZone"` in `appsscript.json` if you like. It only affects Apps Script logs.
 
    *Command-line alternative:* `npm i -g @google/clasp@2.4.2`, then `clasp login`, then run `clasp create --type webapp --title "URL Filter Admin" --rootDir dashboard` and `clasp push`. You still need to link the GCP project as described above. To have GitHub do this on every change, see [Automatic dashboard deploys](#automatic-dashboard-deploys-optional) after Step 3 below.
@@ -153,6 +155,9 @@ Under **Devices → Chrome → Settings → Users & browsers**, for the OUs you 
 | Browser guest mode / Guest mode | Block | Guest sessions don't get your extension |
 | Developer tools | Never allow use of built-in developer tools | Stops users from tampering with the extension |
 | Android apps / Linux | Off, unless you need them | Android browsers and Linux apps don't go through Chrome's extensions |
+| SafeSites URL filter | Filter top level sites (but not embedded iframes) for adult content | Blocks pornography from Google's own list, which no list of ours could keep up with. It works on every page, links from approved sources included |
+| SafeSearch and Restricted Mode → Google SafeSearch | Always use SafeSearch for Google Web Search queries | Keeps adult results out of Google Search |
+| SafeSearch and Restricted Mode → YouTube Restricted Mode | Enforce at least moderate Restricted Mode | Hides mature YouTube videos |
 
 > **✅ It worked if,** on a pilot Chromebook after **Reload policies** in `chrome://policy`: opening an incognito window (Ctrl+Shift+N) does nothing or shows it's disabled, and `chrome://policy` lists `IncognitoModeAvailability` and `DeveloperToolsAvailability` with the values you set.
 
@@ -192,7 +197,19 @@ How Workspace decides which settings a user gets:
 - A sub-OU uses its parent's settings until you save settings on the sub-OU itself.
 - **Group settings override OU settings.** If a user is in several groups that all have settings, the group ranked highest wins. Set that order in the Admin console under **Devices → Chrome → Apps & extensions → Users & browsers → Groups**.
 
-### 2. Rules
+### 2. Always blocked
+
+The section at the top of the page. It starts folded to one line that lists what's on (for example *Social media*, *Games*, *2 other*); click it to open it.
+
+Sites here **never open**, whatever else on the page says: not from a link on an approved source, not when they're on the allowed sites or a schedule, and not with the temporary-allow password. Only Google sign-in pages (when **Never block Google sign-in** is on) still open, so accounts keep working. The blocked page says *Always blocked: Social media* and has only a **Go back** button.
+
+- **Presets** are named lists you own. Click a name to rename it, tick it to use it, untick it to keep the list without using it, **Edit sites** to change it, **Remove** to delete it, or **＋ Create new preset** for a new one. *Social media* and *Games* come filled in with well-known sites, nothing more. They start **unticked** on any OU or group that hasn't saved presets yet, so saving an unrelated change never starts blocking anything by surprise.
+- **Other** holds any more sites, in the same format as the blocked sites (`youtube.com/shorts` works).
+- **Adult content** isn't a list here. Turn on Chrome's **SafeSites** filter instead (Step 3); **Open Admin console settings** takes you there.
+
+Games often come back on throwaway "unblocked games" mirror sites that no list keeps up with. Allowlist mode (or an allowlist schedule) stops those.
+
+### 3. Rules
 
 - **Mode**: allowlist or blocklist.
 - **Allowed / Blocked sites**: one per line.
@@ -227,7 +244,7 @@ Setting, changing, or removing the password takes effect right away (no Save nee
 
 The dashboard hashes the password in your browser (PBKDF2-SHA256) and saves only the hash. That hash is still visible to users at `chrome://policy`, so use a long password that isn't used for anything else, and change it here if it gets out. **Remove password** turns the button off. Allows already granted stay until they run out.
 
-### 3. Schedules
+### 4. Schedules
 
 Each schedule has days, a start and end time (type `8am`, `3:30pm`, `14` or `noon`; the dashboard shows it as `8:00 am`), an optional mode switch, and extra sites to allow or block while it's on.
 
@@ -248,7 +265,13 @@ How schedules combine:
 - Devices check every minute, so changes happen on time without a network round-trip.
 - When a schedule starts (or the settings change), tabs already open on a page that's now blocked switch to the blocked page within a minute. A site opened from an approved source stays open in its tab.
 
-### 4. Save
+### 5. Blocked page preview
+
+Below **Schedules**. Type a URL to see what someone in this OU or group would get **right now**, with the settings on the page, saved or not. It says why: which list or schedule blocks or allows it. A site that opens says *This site isn't blocked*; **Blocked by the rules** and **Always blocked** show either blocked page anyway.
+
+The preview runs the extension's own code (`extension/lib/policy.js` and `extension/lib/blocked-view.js`) on its own `blocked.html` and `style.css`, delivered in `dashboard/Shared.gs`, so it can't drift from what devices show.
+
+### 6. Save
 
 - When you change anything, a bar appears at the bottom with **Save** and **Cancel**. **Save** writes the settings to the selected OU or group. Devices pick up the change within minutes. `chrome://policy` → **Reload policies** applies it at once. Clicking another OU or group with unsaved changes asks first.
 - **Installation → Also set the extension to force-install here** is off by default. The Admin console setup in Step 1b already covers OUs that inherit it. Tick it only for a group, or an OU that overrides the install setting, and only after the extension has been added there by custom URL.
@@ -268,6 +291,7 @@ How schedules combine:
    - `policy.test.mjs`: the extension's blocking rules and schedules
    - `crx.test.mjs`: signing and packaging
    - `dashboard.test.mjs`: the dashboard's server code, run against a fake Workspace, plus checks that `Index.html` will run inside Apps Script
+3. If you changed `extension/lib/policy.js`, `extension/lib/blocked-view.js`, `extension/blocked.html` or `extension/style.css`, run `npm run shared` to update `dashboard/Shared.gs` (the dashboard's copy for the preview). A test fails until you do.
 
 ### After you merge: what to do, and how you know it worked
 
@@ -335,6 +359,11 @@ Stored as the extension's managed configuration (`extension/schema.json`):
   "mode": "allowlist",
   "allow": ["classroom.google.com", "khanacademy.org"],
   "block": ["youtube.com/shorts"],
+  "alwaysBlockLists": [
+    { "name": "Social media", "enabled": true, "sites": ["tiktok.com", "instagram.com"] },
+    { "name": "Games", "enabled": false, "sites": ["poki.com"] }
+  ],
+  "alwaysBlock": ["unblocked-games.example"],
   "approvedSources": ["classroom.google.com"],
   "approvedSourceScope": "site",
   "protectEssentials": true,

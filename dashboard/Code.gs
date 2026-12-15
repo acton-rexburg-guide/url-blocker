@@ -14,6 +14,12 @@ function doGet() {
     .addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
 
+// The extension's policy code and blocked page, for the blocked-page preview.
+// SHARED_CODE is generated into Shared.gs by scripts/shared.mjs.
+function getSharedCode() {
+  return SHARED_CODE;
+}
+
 // --- Setup -------------------------------------------------------------------
 
 // Run this from the Apps Script editor (pick "diagnose" next to Run) to check
@@ -337,6 +343,15 @@ function cleanConfig(c) {
     mode: c.mode === 'allowlist' ? 'allowlist' : 'blocklist',
     allow: cleanList(c.allow),
     block: cleanList(c.block),
+    alwaysBlockLists: (Array.isArray(c.alwaysBlockLists) ? c.alwaysBlockLists : []).slice(0, 100).map((l, i) => {
+      l = l || {};
+      return {
+        name: String(l.name || '').trim().slice(0, 60) || 'List ' + (i + 1),
+        enabled: l.enabled === true,
+        sites: cleanList(l.sites),
+      };
+    }),
+    alwaysBlock: cleanList(c.alwaysBlock),
     approvedSources: cleanList(c.approvedSources),
     approvedSourceScope: c.approvedSourceScope === 'link' ? 'link' : 'site',
     protectEssentials: c.protectEssentials !== false,

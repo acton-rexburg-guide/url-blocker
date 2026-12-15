@@ -1,4 +1,5 @@
-import { normalizeConfig, localTime, nextChange, formatClock, siteOf } from './lib/policy.js';
+import { normalizeConfig } from './lib/policy.js';
+import { renderBlockedPage } from './lib/blocked-view.js';
 import { readSettings } from './lib/settings.js';
 
 // The redirect rule appends the original URL, unencoded, after the "#".
@@ -53,16 +54,5 @@ form.addEventListener('submit', async (e) => {
 
 (async () => {
   const config = normalizeConfig((await readSettings()).raw ?? {});
-  if (config.overridePassword && /^https?:/.test(blockedUrl)) {
-    $('tempAllow').hidden = false;
-    $('siteName').textContent = siteOf(new URL(blockedUrl).hostname);
-  }
-  if (config.blockMessage) document.getElementById('message').textContent = config.blockMessage;
-  const now = localTime(new Date(), config.timezone);
-  const next = config.schedules.length ? nextChange(config, now) : null;
-  if (next) {
-    const el = document.getElementById('next');
-    el.textContent = `Access rules change ${formatClock(next, now)}.`;
-    el.hidden = false;
-  }
+  renderBlockedPage(document, { url: blockedUrl, config, date: new Date() });
 })();

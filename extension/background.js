@@ -1,6 +1,6 @@
 import {
   normalizeConfig, effectivePolicy, buildRules, localTime, hostMatches, siteOf, siteTrusts, tabTrustRule, allowsPage, isSamePage, isSettling, LINK_SETTLE_MS,
-  activeTempAllows, makeTempAllow, verifyPassword,
+  activeTempAllows, makeTempAllow, verifyPassword, alwaysBlockedBy,
 } from './lib/policy.js';
 import { readSettings } from './lib/settings.js';
 
@@ -135,6 +135,7 @@ async function grantTempAllow({ password, url, scope, minutes }) {
   if (pwFails.lockedUntil > now) {
     return { ok: false, error: `Too many wrong passwords. Try again in ${Math.ceil((pwFails.lockedUntil - now) / 1000)} seconds.` };
   }
+  if (alwaysBlockedBy(String(url), config) !== null) return { ok: false, error: 'This site is always blocked, so it can\'t be allowed.' };
   const temp = makeTempAllow(url, scope, minutes, now);
   if (!temp) return { ok: false, error: 'Enter a number of minutes from 1 to 1440.' };
   if (!(await verifyPassword(password, config.overridePassword))) {
@@ -157,8 +158,10 @@ function blockedPage(url) {
 
 // Whether `url` may stay open in this tab without a new request reaching
 // declarativeNetRequest: the policy, a temporary allow, or approved-source trust.
+// Nothing keeps an "Always blocked" site open.
 function tabAllows(tab, url, policy, config, temps, now) {
   const host = hostOf(url);
+  if (alwaysBlockedBy(url, config) !== null) return false;
   return (
     isSettling(tab, url, now) ||
     allowsPage(url, policy, config, temps) ||
